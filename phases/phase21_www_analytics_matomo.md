@@ -231,3 +231,58 @@ any LAN PC (192.168.1.x) ──https──► .184:8443 ──► Traefik entryp
 `docker compose -f /opt/matomo/docker-compose.yml down` removes the tracker routes with the container (labels live on it);
 Dionysus keeps working if the snippet's script fails to load (async). LAN path: delete the 8443 line from `184.fw`,
 restore `/opt/traefik/*.bak-<date>` and `docker compose up -d --pull never` in `/opt/traefik`.
+
+---
+
+## DEMOTED VERBATIM FROM `phases/current_phase.md` — Dec 11, 2026 (`MAKE_MEMORIES` pass 18)
+
+Nov 27 session handoff (Dionysus on .184, Traefik access log, Phase 21 Matomo build + 6.0 upgrade, .184 memory check). Demoted at the start of the Dec 11 session (Phase 22). Its live rules were already in MEMORY.md §3/§5; its open items are carried in RESUME HERE and in this file.
+
+## 📘 SESSION Nov 27, 2026 — Dionysus documented on `.184`; Traefik access log; Matomo (Phase 21) built, live, now 6.0
+
+🙋 *"Check .184 … add a web-based log and analytics dashboard only I can access … map … rich info on the person and
+session … see how often my friends use Dionysus"* + *"update docs on this project to know it's now there"*. **Not a
+Phase 18 session** — RESUME HERE's Phase 18 next step is unchanged.
+
+### ✅ Done
+1. **Startup (Nov 24 boot, carried):** clean tree, `origin` 0/0, GitLab snapshot stamped `main @ 198cbcc`; pools 3/9/4 %, ONLINE.
+2. **`.184` audited (read-only)** → `phase7` 🍷 DIONYSUS section: two containers, compose in `~agamache/dionysus` (NOT `/opt`),
+   frontend on `web` + `dionysus-prod_internal`, push deploy from `.182`, LE cert Nov 27, CNAME since Nov 16. Found: **no Traefik
+   access log ever** (DEBUG to unrotated `json-file`); `184.fw` **stricter than `phase7`'s Jan table** (`phase12` is the truth);
+   `.184` has **no backup job** (July WON'T-FIX). `MEMORY.md` §4/§6 + `INDEX` + `vm_standard.md` updated.
+3. **Traefik access log ON** (Andrew: "now") — JSON `/var/log/traefik/access.log`, headers dropped except UA/Referer/XFF, INFO
+   level, container log rotation, `logrotate` 400 days. Back in 2.2 s; three sites 200 before/after. Real `ClientHost` proven.
+4. **Phase 21 planned → approved → built** (AskQuestion: Matomo; then *"open it from computers on my 192.168.1/xx network like
+   capricorn"* → SSH-tunnel design replaced by Traefik entrypoint `lan` :8443 + `184.fw` LAN rule + `ipAllowList`). Decisions: keep
+   `.184` unbacked, full IPs, exclude home WAN IP, track Dionysus + Capricorn. Installed by `curl` (IDE browser rejects the
+   self-signed cert). Real-IP + forged-XFF + exposure tests all passed (`phase21` ▶️ BUILD RESULTS).
+5. **Snippets handed to the two app projects as prompts** (Andrew pasted them): Dionysus `05e84a4` (route-change page views),
+   Capricorn `664e4c4` (no URL routing → virtual page views on `currentPath`). **Measured live 1:17 PM:** both pages load the
+   tracker; Dionysus 1 visit/3 actions, Capricorn 1/1; hourly archive ran on its own.
+6. `MAKE_MEMORIES` pass 17: 17a demoted the Nov 22–24 handoff → `phase2` (`292b9e8`); committed `f056283`, pushed both.
+7. **Charts near-real-time** (Andrew: *"recalculate on open AND cron every 5 minutes"*): cron `*/5`, browser-triggered
+   archiving back on, today's archive TTL 10 s, `default_day = "today"`. Proven: today's archive stamped at the moment of an
+   API read (14:11:46), not the cron; first `*/5` run 14:15.
+8. **Matomo 5.14.3 → 6.0.0** (Andrew: *"Upgrade now"*) — backup → new layout (code = image, state = `data/config` +
+   `data/misc` bind mounts + DB) → `/opt/matomo/upgrade.sh` (20 s, 17 migrations, clean) → every Phase 21 check re-run green.
+9. **"184 at 90 % memory"** (Andrew wanted +4 GB and a reboot): measured — PVE counts guest page cache; `MemAvailable` 72 %,
+   PSI 0, no OOM ever. No change made; Andrew asked only to confirm (`phase7` → 🧠).
+
+### 🚨 Found
+- **Every pre-existing Traefik router on `.184` is pinned to `websecure`** — that is what keeps `lan` :8443 Matomo-only. An app
+  router WITHOUT an `entrypoints` label would attach to `lan` too, and `Host(192.168.1.184)` (Capricorn) would outrank
+  Matomo's `PathPrefix(/)` on rule length — promoted to `MEMORY.md` §3.
+- `SitesManager.setGlobalExcludedIps` refuses an empty value — swap to a TEST-NET IP to test, then restore.
+- Capricorn's docs (`unified_ui_DEV_PROD_GCP/project/`) are OUTSIDE its git repo (`capricorn/`) — its Phase 31 record is untracked.
+- 🚨 **The Matomo install could not receive ANY update by pulling an image** — whole code tree in a volume, entrypoint copies
+  only into an empty `/var/www/html`, and the image's `VOLUME` keeps even an anonymous copy across recreates. Fixed by the
+  6.0 layout; promoted to `MEMORY.md` §3 ("upgrades ONLY via `upgrade.sh`").
+- ⭐ **PVE's VM memory % = total − free, cache included** — a "90 %" box had 72 % available. Same house rule as the GUI's 71 %
+  vs 6 % on the pools: the layer that reports is not the layer that decides. Example added to `MEMORY.md` §5.
+
+### 🔲 Open — for Andrew
+- The three Phase 21 checks (RESUME HERE → Carried). Git path for the Matomo compose (`services/vm-www-1/matomo/`) — unanswered;
+  the live files are only on `.184` (`/opt/matomo`) and `.184` is unbacked — a rebuild needs `phase21` + `PASSWORDS.md`.
+- 💡 The WAN IP is dynamic: if Verizon changes it, Andrew's own visits start counting — update the exclusion.
+- 🔲 Later: delete the 5.x rollback (`matomo_html` volume + `/opt/matomo/backup-20261127-pre6/`) — ask first.
+

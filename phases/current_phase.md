@@ -51,54 +51,6 @@ step 5 now blocks known secret values. 🔓 The Aug 18 Swarm GitHub hold is lift
 📌 **Where the rest is:** `phases/INDEX.md` (area → file). Cluster build record, Stage 1–2 results, the four corrections that
 mislead, `c01`/`c02`/`c03` rules and the etcd/backup finding are all in `phase18`.
 
-## 📘 SESSION Nov 27, 2026 — Dionysus documented on `.184`; Traefik access log; Matomo (Phase 21) built, live, now 6.0
-
-🙋 *"Check .184 … add a web-based log and analytics dashboard only I can access … map … rich info on the person and
-session … see how often my friends use Dionysus"* + *"update docs on this project to know it's now there"*. **Not a
-Phase 18 session** — RESUME HERE's Phase 18 next step is unchanged.
-
-### ✅ Done
-1. **Startup (Nov 24 boot, carried):** clean tree, `origin` 0/0, GitLab snapshot stamped `main @ 198cbcc`; pools 3/9/4 %, ONLINE.
-2. **`.184` audited (read-only)** → `phase7` 🍷 DIONYSUS section: two containers, compose in `~agamache/dionysus` (NOT `/opt`),
-   frontend on `web` + `dionysus-prod_internal`, push deploy from `.182`, LE cert Nov 27, CNAME since Nov 16. Found: **no Traefik
-   access log ever** (DEBUG to unrotated `json-file`); `184.fw` **stricter than `phase7`'s Jan table** (`phase12` is the truth);
-   `.184` has **no backup job** (July WON'T-FIX). `MEMORY.md` §4/§6 + `INDEX` + `vm_standard.md` updated.
-3. **Traefik access log ON** (Andrew: "now") — JSON `/var/log/traefik/access.log`, headers dropped except UA/Referer/XFF, INFO
-   level, container log rotation, `logrotate` 400 days. Back in 2.2 s; three sites 200 before/after. Real `ClientHost` proven.
-4. **Phase 21 planned → approved → built** (AskQuestion: Matomo; then *"open it from computers on my 192.168.1/xx network like
-   capricorn"* → SSH-tunnel design replaced by Traefik entrypoint `lan` :8443 + `184.fw` LAN rule + `ipAllowList`). Decisions: keep
-   `.184` unbacked, full IPs, exclude home WAN IP, track Dionysus + Capricorn. Installed by `curl` (IDE browser rejects the
-   self-signed cert). Real-IP + forged-XFF + exposure tests all passed (`phase21` ▶️ BUILD RESULTS).
-5. **Snippets handed to the two app projects as prompts** (Andrew pasted them): Dionysus `05e84a4` (route-change page views),
-   Capricorn `664e4c4` (no URL routing → virtual page views on `currentPath`). **Measured live 1:17 PM:** both pages load the
-   tracker; Dionysus 1 visit/3 actions, Capricorn 1/1; hourly archive ran on its own.
-6. `MAKE_MEMORIES` pass 17: 17a demoted the Nov 22–24 handoff → `phase2` (`292b9e8`); committed `f056283`, pushed both.
-7. **Charts near-real-time** (Andrew: *"recalculate on open AND cron every 5 minutes"*): cron `*/5`, browser-triggered
-   archiving back on, today's archive TTL 10 s, `default_day = "today"`. Proven: today's archive stamped at the moment of an
-   API read (14:11:46), not the cron; first `*/5` run 14:15.
-8. **Matomo 5.14.3 → 6.0.0** (Andrew: *"Upgrade now"*) — backup → new layout (code = image, state = `data/config` +
-   `data/misc` bind mounts + DB) → `/opt/matomo/upgrade.sh` (20 s, 17 migrations, clean) → every Phase 21 check re-run green.
-9. **"184 at 90 % memory"** (Andrew wanted +4 GB and a reboot): measured — PVE counts guest page cache; `MemAvailable` 72 %,
-   PSI 0, no OOM ever. No change made; Andrew asked only to confirm (`phase7` → 🧠).
-
-### 🚨 Found
-- **Every pre-existing Traefik router on `.184` is pinned to `websecure`** — that is what keeps `lan` :8443 Matomo-only. An app
-  router WITHOUT an `entrypoints` label would attach to `lan` too, and `Host(192.168.1.184)` (Capricorn) would outrank
-  Matomo's `PathPrefix(/)` on rule length — promoted to `MEMORY.md` §3.
-- `SitesManager.setGlobalExcludedIps` refuses an empty value — swap to a TEST-NET IP to test, then restore.
-- Capricorn's docs (`unified_ui_DEV_PROD_GCP/project/`) are OUTSIDE its git repo (`capricorn/`) — its Phase 31 record is untracked.
-- 🚨 **The Matomo install could not receive ANY update by pulling an image** — whole code tree in a volume, entrypoint copies
-  only into an empty `/var/www/html`, and the image's `VOLUME` keeps even an anonymous copy across recreates. Fixed by the
-  6.0 layout; promoted to `MEMORY.md` §3 ("upgrades ONLY via `upgrade.sh`").
-- ⭐ **PVE's VM memory % = total − free, cache included** — a "90 %" box had 72 % available. Same house rule as the GUI's 71 %
-  vs 6 % on the pools: the layer that reports is not the layer that decides. Example added to `MEMORY.md` §5.
-
-### 🔲 Open — for Andrew
-- The three Phase 21 checks (RESUME HERE → Carried). Git path for the Matomo compose (`services/vm-www-1/matomo/`) — unanswered;
-  the live files are only on `.184` (`/opt/matomo`) and `.184` is unbacked — a rebuild needs `phase21` + `PASSWORDS.md`.
-- 💡 The WAN IP is dynamic: if Verizon changes it, Andrew's own visits start counting — update the exclusion.
-- 🔲 Later: delete the 5.x rollback (`matomo_html` volume + `/opt/matomo/backup-20261127-pre6/`) — ask first.
-
 ## 📦 DEMOTION LOG — Aug 24 + Sep 16, 2026 (ONE block, on purpose — append a ROW, never a block)
 
 ⚠️ **This block exists because the first four demotions each left a marker block behind, so the block
@@ -158,6 +110,8 @@ artefact per unit of work, the artefacts become the backlog.** One log, appended
 | `📘 SESSION Nov 4, 2026` (handoff) | 67 | `phase18` (verbatim) | Replaced by the Nov 22-24 handoff. Nothing promoted - all facts already in `phase18`/`MEMORY.md`. 🚨 **Its 'delete the pve-1@pre-pve-9.2.20 snapshot - ask first' was SPENT: the snapshot is already gone** (host check Nov 24, positive control 34 snapshots / c03 x5); `MEMORY.md` and `phase18` still said 'kept' - corrected. Its other 🔲s carried into the new handoff |
 | **Nov 27, 2026 pass 17 ↓** | | | |
 | `📘 SESSION Nov 22–24, 2026` (handoff: `/files/` + boot order + MEMORY DIET) | 72 | `phase2` (verbatim) | Replaced by the Nov 27 handoff. Nothing promoted — `/files/` + unit rules already in `MEMORY.md` §3 + `phase2` SCRIPT SERVER; diet numbers in `MAKE_MEMORIES` backlog. 🚨 **Its reboot-proof item looked SPENT (`uptime -s` = Nov 23) and was NOT** — the boot journal shows the boot predates the unit; a clock jump. Carried. ⭐ Check the boot journal, not `uptime` |
+| **Dec 11, 2026 pass 18 ↓** | | | |
+| `📘 SESSION Nov 27, 2026` (handoff: Dionysus on `.184`, Traefik access log, Phase 21 Matomo) | 47 | `phase21` (verbatim) | Replaced by the Dec 11 (Phase 22) handoff. Nothing promoted — `websecure` pinning + `upgrade.sh` already `MEMORY.md` §3, PVE-memory-% example §5; the 3 Matomo checks + rollback delete carried in RESUME; compose git path, dynamic WAN IP, excluded-IP gotcha already in `phase21`. ⭐ Phase 22's audit then found Traefik itself had been DOWN 67 h (Dec 8–11) — the Nov 27 'three sites 200' was true when written and false 11 days later: a status line has an expiry |
 
 ⭐ **A THIRD FINDING, and it is a repeat this log had already warned about.** Pass 9 rebuilt an
 automated coverage checker, validated it with a positive control (100% on a file searched against
