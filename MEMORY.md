@@ -52,6 +52,12 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
   `proxmox/build-scripts/move_k8s_node_pool.sh` (`--dry-run` only unless told).
 - **`refresh.sh` is the ONLY patch path** (`unattended-upgrades`/apt timers are *masked* everywhere). `.186`, `.191`–`.193`
   and `.201`–`.205` get NO automatic patching. `qm set` on a running VM only STAGES a CPU/RAM change.
+  Since Dec 11 it runs `apt-get clean` (masking the apt timers had also killed autoclean: up to 10 GB of `.deb`s per VM) and ends
+  with a SERVICE CHECK — every container running before must be running after, else it names them and exits 2 (phase22 F1).
+- **RETENTION (Andrew, Dec 11): 90 days of logs, 30 days of images.** Docker hosts: `www/ubuntu/setup_retention.sh --profile
+  standard|prod|runner|workstation` → weekly `lab-prune.timer` (alert `LabPruneStale`), journald 90 d/1 G, Docker `log-opts` 50m×5
+  (applies after the next dockerd restart). OpenSearch ISM `logs-90d`. GitLab registry cleanup (30 d, keep `latest` + 10) + monthly GC.
+  ⛔ Never on `.186`/`.201–.205` (script refuses). Traefik access log on `.184` stays **400 d** (Andrew). Backups: keep-last=7 (unchanged).
 - **`onboot` describes the NEXT boot, not now.** `onboot 1`: 180–185, 187, 188. `onboot 0`: 186, 191–193, 201–205 (after a
   host reboot start them by hand; Swarm first for Phase 17). Startup order ≠ readiness.
 - Kernel: host pinned to **`7.0.14-26-pve`** (since Oct 27, 2026; fallbacks `7.0.14-4`, `7.0.6-2`). Test with `--next-boot`.

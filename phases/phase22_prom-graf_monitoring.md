@@ -104,6 +104,57 @@ Agent cost on a 2-vCPU Swarm node: node_exporter 23 MB, cAdvisor 83 MB, Fluent B
 
 ---
 
+## 🧹 RETENTION (Dec 11, 2026, 17:55–18:30) — audit → 7 decisions → built
+
+🙋 *"SonarQube is a problem … audit everything and tell me where we can add retention rules and pruning jobs … 90 days of logs
+and 30 days of images is enough."* Raw audit: `inventory_raw/pve_audit_2026.12/2[0-8]_*`.
+
+**Correction first (F2 revisited):** `.183` was **not growing**. Free space was flat 16:09–16:39 (2,711 MB), dropped once by 177 MB at
+16:52 (= the Fluent Bit image pull), flat since. `HostDiskWillFillIn24h` (6 h window, 30 m `for`) extrapolated that one step; it is now
+24 h + 2 h `for`. SonarQube's own data is ~370 MB; the 30 G disk was full of OS waste. ⛔ A trend alert must not see a step as a trend.
+
+**What the audit found — NOTHING pruned anything, anywhere:**
+
+| Store | Size found | Cause | Rule now |
+|---|---|---|---|
+| apt `.deb` cache | 10.4 G `.181`, 7.5 G `.182`, ~4.2 G `.180/.183/.184`, 2 G `.185`, 1 G `.150` | masked apt timers also killed autoclean; `refresh.sh` never cleaned | `refresh.sh` + weekly prune: `apt-get clean` |
+| Docker images unused | 8 G runner (771 MB Capricorn backends per deploy), 10.4 G `.195`, 3.6 G `.184` | no prune job | weekly: unused images **created > 30 d** removed |
+| Docker build cache | 23 G `.195`, 4 G runner | no prune | weekly: > 30 d |
+| Runner cache volumes | 2.8 G, 16 volumes | runner never removes them | weekly `clear-docker-cache prune-volumes` (runner-labelled only — read the script) |
+| Snaps | 5 G × 5 VMs, 22 revisions incl. desktop snaps on servers | early desktop-mode build | `refresh.retain=2` + disabled revisions removed weekly (desktop snaps KEPT — Andrew) |
+| journald | ~700 MB, no limit | none set | `MaxRetentionSec=90day`, `SystemMaxUse=1G` |
+| Container json logs | ≤150 MB, unbounded (F5) | no `log-opts` | `daemon.json` json-file 50m × 5 — **merged + `dockerd --validate`d, applies at next dockerd restart** (never restart dockerd ad hoc: F1) |
+| GitLab registry | 158 tags × Capricorn fe/be, 128 pg; 2.6 G blobs | no cleanup policy | policy on 5 projects: > 30 d deleted, keep `latest` + 10 newest, daily; **monthly `registry-garbage-collect -m`** (first Sun 05:00; stops the registry while running) |
+| GitLab bundled Prometheus | 4.4 G | duplicated by `.188` | **disabled** (+ bundled Alertmanager) and data removed; exporters still scraped (7/7 up) |
+| GitLab backups | 83 MB, `backup_keep_time` unset (= forever) | package-upgrade auto-backups | `backup_keep_time` 30 d |
+| OpenSearch | ISM 30 d | Q2 | **90 d** (`logs-90d`; the 3 existing indices moved) |
+| Traefik access log `.184` | logrotate 400 d | Nov 27 choice | **kept 400 d** (Andrew) |
+| vzdump | keep-last=7 both jobs (GitLab 170 G, critical 141 G on NAS) | — | unchanged |
+| ZFS snapshots | 34, 5.2 G | deliberate reset points (`c01–c03`, `.186` stages, pre-upgrade) | **never auto-pruned** |
+| CI artifacts | default expiry 30 d already | — | unchanged |
+| k8s nodes `.186/.187/.201–.205` | kubelet image GC | — | untouched (script refuses `.186`/CKA) |
+
+**Built:** `www/ubuntu/setup_retention.sh` (profiles `standard`/`prod`/`runner`/`workstation`; `prod` keeps dangling images until
+30 d old for rollback) on all 11 Docker hosts → `lab-prune.timer` Sun ~04:30 + metric `lab_prune_last_success_timestamp_seconds`
+(rule `LabPruneStale` > 9 d; `.181` writes into GitLab's own textfile dir) · `proxmox/build-scripts/monitoring/gitlab-retention.sh`
+(reconfigure 109 s) · OpenSearch `bootstrap.sh` step 5 (90 d) · `refresh.sh` apt clean + SERVICE CHECK (`reference/patching.md`).
+Every script: `--check` first, then second run = 0 changes. Containers running per host identical before/after every prune; PROD 200s.
+
+**Reclaimed ≈ 62 GB:** first prune 52.7 G (`.182` 14.6, `.181` 10.6, `.184` 9.7, `.180` 6.4, `.195` 5.2, `.191` 2.1, `.185` 2.0, `.193` 1.2,
+`.183` 0.5, `.188` 0.2, `.192` 0.2) + `.183` by hand 5.0 G (92 % → 74 %) + GitLab bundled Prometheus 4.4 G. Highest root fs now 73 % (`.183`).
+Freed blocks return to the thin pools through `discard=on` + the weekly fstrim.
+
+🚨 **Found while building:**
+- **R1** The first OpenSearch migration half-failed: `logs-90d` could not be created while `logs-30d`'s `ism_template` overlapped
+  (same pattern, same priority), and the script deleted `logs-30d` without gating on the move — 3 indices pointed at a deleted
+  policy for ~10 min. Repaired (step 5 now moves every non-90d `logs-*` index, idempotent); all three `logs-90d`, state `hot`.
+  ⛔ **Never delete the old thing before proving the new thing took over.**
+- **R2** `refresh.sh` service check proven with a positive control (cAdvisor stopped on `.182` during a SELFTEST run → named, others ok);
+  the same stop independently fired `TargetDown@vm-gitrun-1` after 5 min and resolved when started — two instruments agreed.
+- **R3** `grep -E "->|change"` = grep option error; twice in one session (`grep -e` / `--`). Same family as the `\|` lesson in `MAKE_MEMORIES`.
+
+---
+
 ## 1. Why now: what the audit found that NOTHING alerted on
 
 | # | Finding (measured Dec 11) | Would this phase have caught it? |

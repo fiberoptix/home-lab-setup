@@ -30,9 +30,11 @@ terminal file. Run every step on **control-1** (`ssh agamache@192.168.1.201`) �
 **CKA work pushes to BOTH remotes, GitLab first** (still ask).
 
 🔲 **Carried / due:**
-- 🚨 **`.183` SonarQube root disk FILLS within ~24 h** (Dec 11 17:45: 8.4 % free, ~0.5 %/h; its Elasticsearch logs "high disk
-  watermark [90%] exceeded on /opt/sonarqube/data/es8"). Alerts `HostDiskSpaceLow` + `HostDiskWillFillIn24h` firing. Find what grows
-  (read-only first), then ask Andrew: clean, or grow the 30 G disk (`qm resize` + growpart — `vm-critical` has 815 G).
+- ✅ **`.183` SonarQube disk: RESOLVED Dec 11 18:00** — it was NOT growing (the "fills in 24 h" was one 177 MB Fluent Bit pull
+  extrapolated; rule now 24 h trend + 2 h `for`). 92 % → 72 % via apt cache + unused image + snap revisions; weekly prune now. Still a
+  30 G disk: grow it (`qm resize` + growpart) if SonarQube's own data ever grows (it is ~370 MB).
+- **Retention BUILT Dec 11** (`MEMORY.md` §3 RETENTION): ~**62 GB** reclaimed (52.7 first prune + 5.0 `.183` by hand + 4.4 GitLab's old bundled Prometheus). Docker `log-opts` take effect at
+  the next `refresh` reboot (`.195`: at its next dockerd restart). First registry GC Sun Jan 3 05:00 — check it ran.
 - **Phase 22 monitoring BUILT Dec 11 (`.188`)** — start at `http://192.168.1.188/` (portal; `monitor.gothamtechnologies.com` needs
   DNS that does not filter private IPs — `MEMORY.md` §4). Alerts route to `null` (enable = Andrew's call). Open: F1 Traefik non-restart
   root cause + pin `traefik:latest` (= 3.6.7) + a service check in `refresh.sh`; dead-man switch; logs from `.150`/`.187`; rotate the
@@ -75,6 +77,7 @@ integrate email and text alerts but don't enable."* **Not a Phase 18 session** �
    Live controls: `.183` disk alert fired for real; `HostDown` drill on `.182` fired + resolved.
 5. Committed `1c59502` + pushed both (GitLab `85f9596` first). Logins later set to `admin`/shared password on Grafana, OpenSearch,
    Rancher at Andrew's choice (`phase22` → Logins; old ones 401). One **STOP** mid-change — the interrupted command was empty, nothing ran.
+6. **Retention audit + build (18:00–18:30, Andrew: "90 days of logs, 30 days of images")** → `phase22` § RETENTION; `.183` resolved.
 
 ### 🚨 Found (beyond F1–F3) — full list F8–F16 in `phase22`
 - **F16 router DNS drops public→private-IP answers** (`MEMORY.md` §4). F13 OpenSearch demo users with public passwords (deleted,
@@ -148,6 +151,7 @@ artefact per unit of work, the artefacts become the backlog.** One log, appended
 | `📘 SESSION Nov 22–24, 2026` (handoff: `/files/` + boot order + MEMORY DIET) | 72 | `phase2` (verbatim) | Replaced by the Nov 27 handoff. Nothing promoted — `/files/` + unit rules already in `MEMORY.md` §3 + `phase2` SCRIPT SERVER; diet numbers in `MAKE_MEMORIES` backlog. 🚨 **Its reboot-proof item looked SPENT (`uptime -s` = Nov 23) and was NOT** — the boot journal shows the boot predates the unit; a clock jump. Carried. ⭐ Check the boot journal, not `uptime` |
 | **Dec 11, 2026 pass 18 ↓** | | | |
 | `📘 SESSION Nov 27, 2026` (handoff: Dionysus on `.184`, Traefik access log, Phase 21 Matomo) | 47 | `phase21` (verbatim) | Replaced by the Dec 11 (Phase 22) handoff. Nothing promoted — `websecure` pinning + `upgrade.sh` already `MEMORY.md` §3, PVE-memory-% example §5; the 3 Matomo checks + rollback delete carried in RESUME; compose git path, dynamic WAN IP, excluded-IP gotcha already in `phase21`. ⭐ Phase 22's audit then found Traefik itself had been DOWN 67 h (Dec 8–11) — the Nov 27 'three sites 200' was true when written and false 11 days later: a status line has an expiry |
+| **Dec 11, 2026 pass 18b (same session)** | — | — | NO demotion: the only handoff is THIS session's, so it was extended in place (item 6, retention) — the pass-17b rule. Audit of the session's own claims found one that was FALSE within the hour: RESUME HERE said `.183` 'fills within ~24 h'; a range query showed one 177 MB step (our own Fluent Bit pull) on a flat line. ⭐ A trend alert on a step is a false trend; corrected in RESUME + `phase22` § RETENTION |
 
 ⭐ **A THIRD FINDING, and it is a repeat this log had already warned about.** Pass 9 rebuilt an
 automated coverage checker, validated it with a positive control (100% on a file searched against

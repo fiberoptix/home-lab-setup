@@ -2,6 +2,16 @@
 
 Topic reference (not tied to one phase). Loaded ON TOUCH via `phases/INDEX.md`. Blocks below are copied VERBATIM from `MEMORY.md` as of tag `pre-memory-diet` (Nov 24, 2026).
 
+> 🆕 **Dec 11, 2026 (phase22 F1 + retention) — two changes; repo and deployed copies md5-matched (`41136a76…`), old copy at
+> `/root/refresh.sh.bak-20261211-p22` on `.150`:**
+> 1. **`apt-get clean` after the upgrade.** The masked apt timers also stopped apt's autoclean, so every patch run's `.deb`s stayed:
+>    10.4 GB on `.181`, 7.5 GB on `.182`, ~4 GB on `.180/.183/.184` (all removed Dec 11).
+> 2. **SERVICE CHECK after the run.** Pre-flight records each VM's running containers; after DONE it waits up to 5 min for each to
+>    be running again, names any that are not, and **exits 2**. Why: Dec 8 reported every VM DONE while Traefik on `.184` stayed down
+>    67 h. ✅ **Proven by positive control**: `REFRESH_SELFTEST=1` run with `cadvisor` stopped on `.182` → `🚨 NOT RUNNING after reboot:
+>    cadvisor` on `.182` only, `ok` on the other six (`.187` = "no containers before"). In SELFTEST every host ends FAILED (no reboot),
+>    so that run exits 1, not 2 — by design.
+
 ---
 
 ## COPIED VERBATIM FROM `MEMORY.md` @ `pre-memory-diet` (lines 1105–1106) — Nov 24, 2026 (memory-diet, copy-first) — CURRENT STATE: refresh command

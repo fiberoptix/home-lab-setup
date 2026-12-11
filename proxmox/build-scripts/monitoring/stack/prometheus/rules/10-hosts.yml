@@ -33,12 +33,14 @@ groups:
         labels: { severity: critical }
         annotations:
           summary: "{{ $labels.instance }} {{ $labels.mountpoint }}: {{ $value | humanizePercentage }} free"
+      # 24 h trend + 2 h for: one image pull is a STEP, not a trend. The first version (6 h window, 30 m for)
+      # fired on .183 on Dec 11 from a single 177 MB Fluent Bit pull — the disk was otherwise flat (phase22).
       - alert: HostDiskWillFillIn24h
         expr: |
-          predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|vfat"}[6h], 24*3600) < 0
+          predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|vfat"}[24h], 24*3600) < 0
           and node_filesystem_avail_bytes / node_filesystem_size_bytes < 0.25
           and node_filesystem_readonly == 0
-        for: 30m
+        for: 2h
         labels: { severity: warning }
         annotations:
           summary: "{{ $labels.instance }} {{ $labels.mountpoint }} will fill within 24 h at the 6 h trend"
@@ -82,6 +84,14 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "{{ $labels.instance }}: unit {{ $labels.name }} failed"
+      # setup_retention.sh's weekly lab-prune.timer writes this after every successful run.
+      - alert: LabPruneStale
+        expr: time() - lab_prune_last_success_timestamp_seconds > 9 * 86400
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }}: weekly retention prune has not succeeded for {{ $value | humanizeDuration }}"
+          description: "systemctl status lab-prune.service; journalctl -t lab-prune. Rule: 30 d images, 90 d logs."
       - alert: HostClockNotSynced
         expr: node_timex_sync_status == 0 or abs(node_timex_offset_seconds) > 0.05
         for: 15m

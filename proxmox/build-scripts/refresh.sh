@@ -20,6 +20,12 @@
 #   FAILED   - SSH ended; host stayed up with unchanged uptime past grace window
 #              (apt likely failed before init 6 could fire)
 #
+# 🚨 DONE MEANS THE HOST REBOOTED, NOT THAT ITS SERVICES CAME BACK (Dec 11, 2026, phase22 F1): the Dec 8
+# run reported every VM DONE while Traefik on .184 stayed down for 67 h. So the pre-flight now records each
+# VM's RUNNING containers, and after the run a SERVICE CHECK waits up to 5 min for every one of them to be
+# running again; any still missing are named, and the script exits 2. Also: `apt-get clean` after the
+# upgrade (the masked apt timers no longer autoclean - up to 10 GB of .debs per VM had accumulated).
+#
 # ---------------------------------------------------------------------------
 # PATCHING POLICY (Andrew, Aug 20, 2026): THIS SCRIPT IS THE ONLY WAY LAB VMs
 # GET UPGRADED. `unattended-upgrades` and the apt-daily timers are MASKED on
@@ -121,7 +127,12 @@ sudo -n apt-get -y -qq \
     -o Dpkg::Options::=--force-confdef \
     -o Dpkg::Options::=--force-confold \
     upgrade
+sudo -n apt-get clean
 sudo -n init 6'
+
+# Containers running on a VM, one name per line, sorted ("" on a host without docker, e.g. .187).
+CTR_CMD='command -v docker >/dev/null 2>&1 && sudo -n docker ps --format "{{.Names}}" | sort || true'
+SVC_WAIT_SECS=300
 
 # Non-destructive self-test hook. Set REFRESH_SELFTEST=1 to exercise the
 # parallel-launch, live-status, and tmux detach/reattach machinery WITHOUT
@@ -151,7 +162,9 @@ for VM in "${VMS[@]}"; do
 done
 
 # Preflight: record each VM's uptime BEFORE update (used to detect reboot completion)
+# and the containers running on it (used by the service check after the run).
 declare -A PRE_UPTIME
+declare -A PRE_CTRS
 echo "==> $(stamp) Pre-flight: recording current uptime of each VM..."
 for VM in "${VMS[@]}"; do
     up=$(ssh "${PROBE_OPTS[@]}" "${SSH_USER}@${VM}" 'cat /proc/uptime | cut -d. -f1' 2>/dev/null || echo "")
@@ -160,7 +173,8 @@ for VM in "${VMS[@]}"; do
         exit 1
     fi
     PRE_UPTIME[$VM]=$up
-    printf "    %-15s  pre-uptime=%ss\n" "$VM" "$up"
+    PRE_CTRS[$VM]=$(ssh "${PROBE_OPTS[@]}" "${SSH_USER}@${VM}" "$CTR_CMD" 2>/dev/null || echo "")
+    printf "    %-15s  pre-uptime=%ss  running containers=%s\n" "$VM" "$up" "$(printf '%s' "${PRE_CTRS[$VM]}" | grep -c . || true)"
 done
 echo
 
@@ -314,8 +328,41 @@ done
 # Reap any leftover ssh subprocesses (sentinels exist, but processes may not be wait()ed)
 wait 2>/dev/null || true
 
-# Exit non-zero if any VM failed
+# ---------------------------------------------------------------------------
+# SERVICE CHECK (phase22 F1): every container that was running before must be running again.
+# Checked on DONE hosts (and on every host in REFRESH_SELFTEST, to exercise it without a reboot).
+# ---------------------------------------------------------------------------
+echo "================================================================"
+echo "  Service check: containers running before the refresh must be running again (up to $((SVC_WAIT_SECS / 60)) min)"
+echo "================================================================"
+SVC_BAD=0
+for VM in "${VMS[@]}"; do
+    if [ "${STATUSES[$VM]}" != "DONE" ] && [ "${REFRESH_SELFTEST:-0}" != "1" ]; then
+        printf "    %-15s  skipped (status %s)\n" "$VM" "${STATUSES[$VM]}"; continue
+    fi
+    want="${PRE_CTRS[$VM]}"
+    if [ -z "$want" ]; then printf "    %-15s  ok (no containers before)\n" "$VM"; continue; fi
+    deadline=$(( $(date +%s) + SVC_WAIT_SECS ))
+    while :; do
+        now=$(ssh "${PROBE_OPTS[@]}" "${SSH_USER}@${VM}" "$CTR_CMD" 2>/dev/null || echo "")
+        missing=$(comm -23 <(printf '%s\n' "$want" | grep .) <(printf '%s\n' "$now" | grep .) | tr '\n' ' ')
+        [ -z "$missing" ] && break
+        [ "$(date +%s)" -ge "$deadline" ] && break
+        sleep 15
+    done
+    if [ -z "$missing" ]; then
+        printf "    %-15s  ok (%s containers back)\n" "$VM" "$(printf '%s\n' "$want" | grep -c .)"
+    else
+        printf "    %-15s  🚨 NOT RUNNING after reboot: %s\n" "$VM" "$missing"
+        echo "=== SERVICE CHECK FAILED $(stamp): not running: $missing ===" >> "${LOGS[$VM]}"
+        SVC_BAD=1
+    fi
+done
+echo
+
+# Exit non-zero if any VM failed (1) or a service did not come back (2)
 for VM in "${VMS[@]}"; do
     [ "${STATUSES[$VM]}" = "FAILED" ] && exit 1
 done
+[ "$SVC_BAD" -eq 1 ] && exit 2
 exit 0

@@ -8,7 +8,7 @@
 #  2. kibanaserver (reserved; the API refuses) -> rotated via securityadmin backup/edit/upload
 #  3. roles logs_writer (Fluent Bit) / logs_reader (Grafana) + users fluentbit / grafana
 #  4. index template logs-*  (1 shard, 0 replicas — single node; strings as keyword)
-#  5. ISM policy logs-30d    (delete at 30 days; auto-attached to new logs-* indices)
+#  5. ISM policy logs-90d    (delete at 90 days; auto-attached to new logs-* indices)
 set -euo pipefail
 S=/opt/monitoring/secrets
 D=/opt/monitoring/opensearch
@@ -70,12 +70,17 @@ done
 echo "== 4. index template logs-*"
 api PUT /_index_template/logs "$(cat $D/index-template-logs.json)" | grep -q '"acknowledged":true' && ok "index template logs"
 
-echo "== 5. ISM policy logs-30d"
-CUR=$(api GET /_plugins/_ism/policies/logs-30d)
+echo "== 5. ISM policy logs-90d (Andrew Dec 11 2026: 90 days of logs; replaced logs-30d)"
+CUR=$(api GET /_plugins/_ism/policies/logs-90d)
 if echo "$CUR" | grep -q '"_seq_no"'; then
     SEQ=$(echo "$CUR" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["_seq_no"], d["_primary_term"])')
-    api PUT "/_plugins/_ism/policies/logs-30d?if_seq_no=${SEQ% *}&if_primary_term=${SEQ#* }" "$(cat $D/ism-logs-30d.json)" | grep -q '"_id":"logs-30d"' && ok "ISM policy logs-30d (updated)"
+    api PUT "/_plugins/_ism/policies/logs-90d?if_seq_no=${SEQ% *}&if_primary_term=${SEQ#* }" "$(cat $D/ism-logs-90d.json)" | grep -q '"_id":"logs-90d"' && ok "ISM policy logs-90d (updated)"
 else
-    api PUT /_plugins/_ism/policies/logs-30d "$(cat $D/ism-logs-30d.json)" | grep -q '"_id":"logs-30d"' && did "ISM policy logs-30d created"
+    api PUT /_plugins/_ism/policies/logs-90d "$(cat $D/ism-logs-90d.json)" | grep -q '"_id":"logs-90d"' && did "ISM policy logs-90d created"
 fi
+# every logs-* index must be on logs-90d (covers indices created under the old logs-30d policy, deleted Dec 11)
+for idx in $(api GET "/_plugins/_ism/explain/logs-*" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(" ".join(k for k,v in d.items() if k.startswith("logs-") and isinstance(v,dict) and v.get("policy_id")!="logs-90d"))'); do
+    api POST "/_plugins/_ism/change_policy/$idx" '{"policy_id":"logs-90d"}' | grep -q '"updated_indices":1' && did "$idx moved to logs-90d" || echo "  FAIL could not move $idx"
+done
+api GET /_plugins/_ism/policies/logs-30d | grep -q '"_seq_no"' && api DELETE /_plugins/_ism/policies/logs-30d >/dev/null && did "old policy logs-30d deleted"
 echo "== done"
