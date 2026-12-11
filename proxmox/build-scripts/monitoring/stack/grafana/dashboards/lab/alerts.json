@@ -1,0 +1,483 @@
+{
+  "uid": "lab-alerts",
+  "title": "Alerts \u2014 investigate",
+  "tags": [
+    "lab",
+    "alerts"
+  ],
+  "timezone": "browser",
+  "editable": false,
+  "refresh": "1m",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "description": "Phase 22: what is firing, what it means, and the logs/metrics of the hosts involved. Linked from the Lab Overview alert tiles.",
+  "templating": {
+    "list": [
+      {
+        "name": "alert_host",
+        "label": "Alerting host",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "refresh": 2,
+        "query": {
+          "query": "query_result(count by (instance) (ALERTS{alertstate=\"firing\", alertname!=\"Watchdog\"}))",
+          "refId": "v"
+        },
+        "includeAll": true,
+        "multi": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "regex": "/instance=\"([^\"]+)\"/"
+      },
+      {
+        "name": "search",
+        "label": "Log search (Lucene)",
+        "type": "textbox",
+        "query": "*",
+        "current": {
+          "text": "*",
+          "value": "*"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Firing now \u2014 click any cell for logs / host metrics / rule",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(ALERTS_FOR_STATE{alertname!=\"Watchdog\"} * 1000) and ignoring(alertstate) ALERTS{alertstate=\"firing\"}",
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(ALERTS_FOR_STATE{alertname!=\"Watchdog\"} * 1000 - 3600000) and ignoring(alertstate) ALERTS{alertstate=\"firing\"}",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "job": true,
+              "fstype": true,
+              "device": true,
+              "role": true,
+              "tier": true
+            },
+            "indexByName": {
+              "severity": 0,
+              "alertname": 1,
+              "instance": 2,
+              "mountpoint": 3,
+              "Value #A": 4
+            },
+            "renameByName": {
+              "Value #A": "firing since",
+              "Value #B": "from_ms"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "links": [
+            {
+              "title": "\ud83d\udcdc Logs for ${__data.fields.instance} (from 1 h before it fired)",
+              "targetBlank": true,
+              "url": "/d/lab-logs/logs?var-host=${__data.fields.instance}&var-source=$__all&var-search=*&from=${__data.fields.from_ms}&to=now"
+            },
+            {
+              "title": "\ud83d\udcc8 Host metrics for ${__data.fields.instance} (Node Exporter Full)",
+              "targetBlank": true,
+              "url": "/d/lab-node-full/node-exporter-full?var-job=node&var-nodename=${__data.fields.instance}&var-node=${__data.fields.instance}&from=${__data.fields.from_ms}&to=now"
+            },
+            {
+              "title": "\ud83d\udcd6 Rule definition in Prometheus (${__data.fields.alertname})",
+              "targetBlank": true,
+              "url": "http://192.168.1.188:9091/alerts?search=${__data.fields.alertname}"
+            }
+          ],
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "firing since"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "from_ms"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "severity"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "critical": {
+                        "color": "red"
+                      },
+                      "warning": {
+                        "color": "orange"
+                      },
+                      "info": {
+                        "color": "blue"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      }
+    },
+    {
+      "id": 2,
+      "type": "alertlist",
+      "title": "What these alerts mean \u2014 expand a row (\u203a) for the summary and value; 'View alert rule' for description + history",
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 9
+      },
+      "options": {
+        "viewMode": "list",
+        "groupMode": "default",
+        "groupBy": [],
+        "maxItems": 30,
+        "sortOrder": 1,
+        "dashboardAlerts": false,
+        "alertName": "",
+        "alertInstanceLabelFilter": "{alertname!=\"Watchdog\"}",
+        "datasource": "Prometheus",
+        "stateFilter": {
+          "firing": true,
+          "pending": true,
+          "noData": false,
+          "normal": false,
+          "error": true,
+          "recovering": false
+        },
+        "showInstances": true,
+        "folder": null
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Context for the alerting hosts: root filesystem free",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} {{mountpoint}}",
+          "expr": "node_filesystem_avail_bytes{instance=~\"${alert_host:regex}\", fstype!~\"tmpfs|vfat|ramfs\"} / node_filesystem_size_bytes"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "red"
+              },
+              {
+                "value": 0.05,
+                "color": "orange"
+              },
+              {
+                "value": 0.1,
+                "color": "green"
+              }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "min"
+          ]
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Context: CPU busy and memory available (alerting hosts)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} CPU busy",
+          "expr": "1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\", instance=~\"${alert_host:regex}\"}[5m]))"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{instance}} mem available",
+          "expr": "node_memory_MemAvailable_bytes{instance=~\"${alert_host:regex}\"} / node_memory_MemTotal_bytes"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "state-timeline",
+      "title": "Alert history (pending \u2192 firing \u2192 cleared)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{alertname}} \u00b7 {{instance}}",
+          "expr": "max by (alertname, instance) (ALERTS{alertname!=\"Watchdog\", alertstate=\"firing\"}) * 2 or max by (alertname, instance) (ALERTS{alertname!=\"Watchdog\", alertstate=\"pending\"})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "pending",
+                  "color": "yellow"
+                },
+                "2": {
+                  "text": "firing",
+                  "color": "red"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "fillOpacity": 80
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showValue": "never",
+        "mergeValues": true,
+        "rowHeight": 0.8,
+        "legend": {
+          "showLegend": false
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "logs",
+      "title": "Logs from the alerting hosts (search box at top; Lucene, e.g. level:err)",
+      "datasource": {
+        "type": "grafana-opensearch-datasource",
+        "uid": "opensearch-logs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-opensearch-datasource",
+            "uid": "opensearch-logs"
+          },
+          "queryType": "lucene",
+          "timeField": "@timestamp",
+          "query": "host:${alert_host:lucene} AND ${search:raw}",
+          "metrics": [
+            {
+              "id": "1",
+              "type": "logs",
+              "settings": {
+                "limit": "500"
+              }
+            }
+          ],
+          "bucketAggs": []
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true
+      }
+    }
+  ],
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "Lab Overview",
+      "type": "link",
+      "url": "/d/lab-overview/lab-overview"
+    },
+    {
+      "title": "Alertmanager",
+      "type": "link",
+      "url": "http://192.168.1.188:9093/#/alerts",
+      "targetBlank": true
+    },
+    {
+      "title": "All rules (Grafana Alerting)",
+      "type": "link",
+      "url": "/alerting/list?search=datasource:Prometheus",
+      "targetBlank": true
+    }
+  ]
+}

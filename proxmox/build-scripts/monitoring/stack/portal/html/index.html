@@ -1,0 +1,123 @@
+<!doctype html>
+<!-- Phase 22 lab portal: http://monitor.gothamtechnologies.com (Route53 A -> 192.168.1.188, private IP: LAN/tailnet only).
+     Served by the `portal` nginx container on vm-monitoring-1. Status dots read Prometheus through nginx's
+     read-only /api/v1/query proxy (same origin, no CORS). Icons are vendored in ./icons (no internet needed). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab Monitoring — Gotham Technologies</title>
+<link rel="icon" href="icons/grafana.svg">
+<style>
+  :root { --bg:#0f1218; --card:#181c24; --card2:#1f2430; --line:#2a3140; --text:#e6e9ef; --dim:#8b93a7;
+          --ok:#3fb950; --bad:#f85149; --unk:#6e7681; --accent:#f46800; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:40px 24px 56px; }
+  header { display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:28px; }
+  h1 { margin:0; font-size:26px; font-weight:650; letter-spacing:.2px; }
+  h1 span { color:var(--accent); }
+  .summary { color:var(--dim); font-size:14px; }
+  .summary a { color:var(--text); text-decoration:none; border-bottom:1px dotted var(--dim); }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:1.2px; color:var(--dim); font-weight:600; margin:32px 0 12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:14px; }
+  .grid.small { grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); }
+  a.card { position:relative; display:flex; align-items:center; gap:14px; padding:18px 30px 18px 18px; border-radius:12px;
+           min-width:0; overflow:hidden;
+           background:var(--card); border:1px solid var(--line); color:inherit; text-decoration:none;
+           transition:transform .12s ease, border-color .12s ease, background .12s ease; }
+  a.card:hover { transform:translateY(-2px); border-color:#3b4558; background:var(--card2); }
+  .small a.card { padding:12px 28px 12px 14px; }
+  .text { flex:1 1 auto; min-width:0; overflow-wrap:anywhere; hyphens:auto; }
+  .icon { flex:0 0 52px; height:52px; border-radius:10px; background:#fff1; display:grid; place-items:center; }
+  .small .icon { flex-basis:36px; height:36px; border-radius:8px; }
+  .icon img { width:34px; height:34px; object-fit:contain; }
+  .small .icon img { width:24px; height:24px; }
+  .name { font-weight:620; font-size:16px; }
+  .small .name { font-size:14px; }
+  .desc { color:var(--dim); font-size:13px; margin-top:2px; }
+  .dot { position:absolute; top:12px; right:12px; width:10px; height:10px; border-radius:50%; background:var(--unk); }
+  .dot.ok { background:var(--ok); box-shadow:0 0 8px #3fb95088; }
+  .dot.bad { background:var(--bad); box-shadow:0 0 8px #f8514988; }
+  footer { margin-top:40px; color:#5c6680; font-size:12px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Home Lab <span>Monitoring</span></h1>
+    <div class="summary" id="summary">checking…</div>
+  </header>
+
+  <h2>Monitoring &amp; logs</h2>
+  <div class="grid" id="main"></div>
+
+  <h2>Lab consoles</h2>
+  <div class="grid small" id="consoles"></div>
+
+  <footer>vm-monitoring-1 · 192.168.1.188 · Phase 22 · green/red = live check from Prometheus, refreshed every 30 s · LAN and tailnet only</footer>
+</main>
+<script>
+  const H = location.hostname;   // works as monitor.gothamtechnologies.com or 192.168.1.188
+  const MAIN = [
+    { name:"Grafana", desc:"Lab Overview — what is wrong right now", icon:"grafana.svg",
+      url:`http://${H}:3000/`, q:'up{job="grafana"}' },
+    { name:"Logs", desc:"Search every host's logs in Grafana", icon:"opensearch.svg",
+      url:`http://${H}:3000/d/lab-logs/`, q:'probe_success{instance="opensearch-api"}' },
+    { name:"OpenSearch Dashboards", desc:"Discover · index & 30-day retention", icon:"opensearch.svg",
+      url:`http://${H}:5601/`, q:'probe_success{instance="opensearch-dashboards"}' },
+    { name:"Prometheus", desc:"Targets · rules · ad-hoc queries", icon:"prometheus.svg",
+      url:`http://${H}:9091/targets`, q:'up{job="prometheus"}' },
+    { name:"Alertmanager", desc:"Active alerts · silences (sending: off)", icon:"alertmanager.ico",
+      url:`http://${H}:9093/`, q:'up{job="alertmanager"}' },
+    { name:"Rancher", desc:"K3s + Rancher on vm-k3s-rancher-1 (.187)", icon:"rancher.ico",
+      url:"https://rancher.gothamtechnologies.com/", q:'probe_success{instance="rancher-ui"}' },
+  ];
+  const CONSOLES = [
+    { name:"Proxmox VE", desc:"HP Z6 host", icon:"proxmox.png", url:"https://192.168.1.150:8006/", q:'probe_success{instance="pve-webui"}' },
+    { name:"GitLab", desc:".181", icon:"gitlab.png", url:"http://gitlab.gothamtechnologies.com/", q:'probe_success{instance="gitlab-web"}' },
+    { name:"SonarQube", desc:".183", icon:"sonarqube.png", url:"http://192.168.1.183:9000/", q:'probe_success{instance="sonarqube-web"}' },
+    { name:"Matomo", desc:"Visitor analytics (.184)", icon:"matomo.png", url:"https://192.168.1.184:8443/", q:'probe_success{instance="matomo-ui-lan"}' },
+  ];
+  function render(list, el) {
+    for (const s of list) {
+      const a = document.createElement("a");
+      a.className = "card"; a.href = s.url; a.target = "_blank"; a.rel = "noopener";
+      a.innerHTML = `<span class="dot" title="checking…"></span>
+        <span class="icon"><img src="icons/${s.icon}" alt=""></span>
+        <div class="text"><div class="name">${s.name}</div><div class="desc">${s.desc}</div></div>`;
+      s.dot = a.querySelector(".dot");
+      el.appendChild(a);
+    }
+  }
+  async function q(expr) {
+    const r = await fetch("/api/v1/query?query=" + encodeURIComponent(expr), { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    return (await r.json()).data.result;
+  }
+  async function refresh() {
+    for (const s of [...MAIN, ...CONSOLES]) {
+      try {
+        const res = await q(s.q);
+        const up = res.length > 0 && res.every(x => x.value[1] === "1");
+        s.dot.className = "dot " + (up ? "ok" : "bad");
+        s.dot.title = up ? "up" : (res.length ? "DOWN" : "no data");
+      } catch { s.dot.className = "dot"; s.dot.title = "status unavailable"; }
+    }
+    try {
+      const [down, firing] = await Promise.all([
+        q('count(up == 0) or vector(0)'),
+        q('count(ALERTS{alertstate="firing", alertname!="Watchdog"}) or vector(0)')]);
+      const d = +down[0].value[1], f = +firing[0].value[1];
+      document.getElementById("summary").innerHTML =
+        `${d === 0 ? "all targets up" : `<b style="color:var(--bad)">${d} target(s) down</b>`} · ` +
+        `<a href="http://${H}:9093/" target="_blank" rel="noopener">${f} alert${f === 1 ? "" : "s"} firing</a>`;
+    } catch { document.getElementById("summary").textContent = "Prometheus unreachable"; }
+  }
+  render(MAIN, document.getElementById("main"));
+  render(CONSOLES, document.getElementById("consoles"));
+  refresh(); setInterval(refresh, 30000);
+</script>
+</body>
+</html>

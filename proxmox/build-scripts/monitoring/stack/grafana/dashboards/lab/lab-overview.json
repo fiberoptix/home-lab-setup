@@ -66,7 +66,14 @@
           },
           "color": {
             "mode": "thresholds"
-          }
+          },
+          "links": [
+            {
+              "title": "Open Prometheus targets",
+              "url": "http://192.168.1.188:9091/targets?search=&health=down",
+              "targetBlank": true
+            }
+          ]
         },
         "overrides": []
       },
@@ -79,7 +86,14 @@
         "colorMode": "background",
         "graphMode": "none",
         "textMode": "value"
-      }
+      },
+      "links": [
+        {
+          "title": "Open Prometheus targets",
+          "url": "http://192.168.1.188:9091/targets?search=&health=down",
+          "targetBlank": true
+        }
+      ]
     },
     {
       "id": 2,
@@ -125,7 +139,14 @@
           },
           "color": {
             "mode": "thresholds"
-          }
+          },
+          "links": [
+            {
+              "title": "Investigate: alerts, meaning, logs, metrics",
+              "url": "/d/lab-alerts/alerts-investigate",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -138,7 +159,14 @@
         "colorMode": "background",
         "graphMode": "none",
         "textMode": "value"
-      }
+      },
+      "links": [
+        {
+          "title": "Investigate: alerts, meaning, logs, metrics",
+          "url": "/d/lab-alerts/alerts-investigate",
+          "targetBlank": false
+        }
+      ]
     },
     {
       "id": 3,
@@ -557,10 +585,24 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "noValue": "None firing"
+          "noValue": "None firing",
+          "links": [
+            {
+              "title": "Investigate: alerts, meaning, logs, metrics",
+              "url": "/d/lab-alerts/alerts-investigate",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
-      }
+      },
+      "links": [
+        {
+          "title": "Investigate: alerts, meaning, logs, metrics",
+          "url": "/d/lab-alerts/alerts-investigate",
+          "targetBlank": false
+        }
+      ]
     },
     {
       "id": 10,

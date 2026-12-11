@@ -13,6 +13,14 @@ don't configure or enable them yet."*
 
 ## ▶️ BUILD RESULTS (Dec 11, 2026) — read this first
 
+**Start here: http://monitor.gothamtechnologies.com** (Route53 A → `192.168.1.188`, created by Andrew Dec 11) — landing page
+(`portal` nginx in the stack, `stack/portal/`): one button per UI incl. Rancher `.187` + a lab-consoles row, each with a live
+green/red dot read from Prometheus through nginx's GET-only `/api/v1/query` proxy (POST 403, other API paths 404 — tested).
+⚠️ **F16 — the home router's DNS (`192.168.1.1`) returns NOTHING for public names that point at private IPs** (rebind
+protection): `monitor.` and `rancher.` resolve via 8.8.8.8 but not via the router; public names (e.g. `dionysus.`) resolve fine.
+Lab VMs use 8.8.8.8 so they are unaffected; **a Mac on house Wi-Fi uses the router** → allowlist `gothamtechnologies.com` in
+the router's rebind setting, or give the Mac DNS 1.1.1.1/8.8.8.8, or `/etc/hosts`. `http://192.168.1.188/` always works.
+
 **Where:** VM 188 `vm-monitoring-1` `192.168.1.188` (6 vCPU / 16 GB / 150 GB, `vm-critical`, `onboot 1` order 2, not backed up).
 Grafana **http://192.168.1.188:3000** (home = *Lab Overview*; admin pw in `PASSWORDS.md`) · Prometheus **:9091** (Cockpit owns 9090) ·
 Alertmanager **:9093** · OpenSearch Dashboards **:5601** · OpenSearch API **:9200** (auth always). LAN / tailnet only.
@@ -29,13 +37,20 @@ Alertmanager **:9093** · OpenSearch Dashboards **:5601** · OpenSearch API **:9
 | node_exporter 1.13.1 | systemd binary | `.150 .180 .182 .183 .184 .185 .188 .191–.193 .195`; `.181` = GitLab's bundled one (rebound); `.187` = Rancher's (:9796) |
 | cAdvisor 0.61.1 | container :8081 | the 10 Docker hosts (not `.181`, no containers) |
 | pve-exporter 3.12.0 | token `pveexporter@pve!prometheus` (PVEAuditor) | all 17 guests + storages incl. NAS |
-| blackbox 0.30.0 | 26 probes (all succeeding 17:05; 74/74 scrape targets up) | public sites via the real WAN hairpin, LAN services, CKA VIP `/readyz`, `.186` TCP, OpenSearch |
+| blackbox 0.30.0 | 27 probes incl. the portal (all succeeding 17:50; 75/75 scrape targets up) | public sites via the real WAN hairpin, LAN services, CKA VIP `/readyz`, `.186` TCP, OpenSearch |
 | smartctl_exporter 0.15.0 + zpool textfile | `.150` | 6 NVMe (wear/temp/errors), pool CAP/health |
 | GitLab exporters | `gitlab.rb` rebind | node, redis, postgres, gitlab-exporter, workhorse, rails `/-/metrics` (per-table DB stats + per-endpoint SLIs **dropped**: ~50k → 6.8k series) |
 | Traefik `/metrics` | `.184` internal :8080 | per router/service/code |
 | OpenSearch 3.10.1 + Dashboards 3.10.0 + Fluent Bit 5.2.1 | ISM `logs-30d` | journald + Docker on 10 push hosts; `.184` journald + PROD containers + **Traefik access log via PULL** |
 
-**Dashboards (7 + Logs):** Lab Overview (ours), Node Exporter Full 1860 r46, Proxmox 10347 r5, cAdvisor 19792 r6, Traefik 17346 r9,
+**Logins (Dec 11, Andrew's choice):** Grafana, OpenSearch/Dashboards and Rancher all `admin` / the shared password in
+`PASSWORDS.md`. Grafana via `grafana cli admin reset-admin-password`; OpenSearch `admin` (reserved — API refuses) via
+`securityadmin` backup → edit hash → upload, live value in `secrets/opensearch_admin_password` (`bootstrap.sh`/`measure.sh` read
+it; `opensearch.env` KEEPS the strong initial value — the first-start installer rejects weak ones); Rancher via the v3
+`changepassword` API after lowering setting `password-min-length` 12 → 8. Every new login 200 and every old one 401 — tested.
+Service users `kibanaserver`/`fluentbit`/`grafana` unchanged and still 200.
+**Alerts — investigate** (ours, `/d/lab-alerts`, opened from the Lab Overview alert tiles): firing table whose cells link to that host's logs from 1 h before it fired / Node Exporter Full / the rule; rule summaries (expand a row); disk/CPU/mem context and logs for only the alerting hosts; alert history timeline.
+**Dashboards (9 = Alerts above + Logs + these 7):** Lab Overview (ours), Node Exporter Full 1860 r46, Proxmox 10347 r5, cAdvisor 19792 r6, Traefik 17346 r9,
 Blackbox 13659 r1, Alertmanager 9578 r4, **Logs (OpenSearch)** (ours: volume by host, errors by host, search, PROD HTTP status).
 ✅ Every panel opened and read in the browser: empty panels were either **removed** (LXC disk — no LXC; CFS throttling — no CPU
 limits anywhere) or **labelled** "none in window" (5xx/other codes/request size; notifications — receivers are `null`).

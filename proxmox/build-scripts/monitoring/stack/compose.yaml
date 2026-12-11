@@ -84,6 +84,18 @@ services:
     logging: *logging
     env_file: ./secrets/pve.env
 
+  # ── landing page: http://monitor.gothamtechnologies.com (Route53 A -> 192.168.1.188, LAN/tailnet only) ─
+  portal:
+    image: nginx:1.28-alpine
+    container_name: portal
+    restart: always
+    logging: *logging
+    ports: ["80:80"]
+    volumes:
+      - ./portal/html:/usr/share/nginx/html:ro
+      - ./portal/conf.d:/etc/nginx/conf.d:ro
+    depends_on: [prometheus]
+
   # ── logs (Q2: OpenSearch over Loki, Andrew Dec 11) ──────────────────────────────
   # Single node, security plugin ON (demo TLS certs; demo users removed by 3-opensearch-bootstrap.sh).
   # Host needs vm.max_map_count=262144 (/etc/sysctl.d/90-opensearch.conf). 30-day delete = ISM policy.

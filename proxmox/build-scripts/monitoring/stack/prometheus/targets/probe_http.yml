@@ -7,6 +7,8 @@
 - targets: ["https://www.gothamtechnologies.com/"]
   labels: { name: splash-www, role: prod, tier: critical, host: vm-www-1 }
 # LAN services
+- targets: ["http://monitor.gothamtechnologies.com/healthz"]
+  labels: { name: lab-portal, role: infra, tier: critical, host: vm-monitoring-1 }
 - targets: ["http://192.168.1.181/users/sign_in"]
   labels: { name: gitlab-web, role: ci, tier: critical, host: vm-gitlab-1 }
 - targets: ["http://192.168.1.183:9000/api/system/status"]

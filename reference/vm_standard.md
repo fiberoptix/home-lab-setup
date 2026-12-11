@@ -41,6 +41,8 @@ Topic reference (not tied to one phase). Loaded ON TOUCH via `phases/INDEX.md`. 
 `qm set` on a RUNNING VM succeeds silently and only stages the change, which looks like success
 (measured on VM 186, Aug 12, 2026 — `phase14`; promoted from `current_phase.md` Oct 27, 2026).
 
+> ⚠️ **Dec 11, 2026: the live `onboot` list is `MEMORY.md` §3 (now 180–185, 187, 188).** The block below is the Aug 20 record, verbatim.
+
 ### 🚨 AUTOSTART POLICY (Andrew, Aug 20, 2026) — only **SIX** VMs come back after a host reboot
 **`onboot 1`: 180, 181, 182, 183, 184, 185. Everything else is `onboot 0` and starts by hand** — that
 means **186 (k3s POC) and 191/192/193 (the Docker Swarm)**, all four flipped from `1` to `0` on Aug 20,

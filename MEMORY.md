@@ -59,7 +59,9 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
 - **Push only with `./push_gitlab.sh` (first) and `./push_github.sh`.** Never a raw `git push`. GitHub is PUBLIC.
 - **A purge is not a rotation**: the master password leaked to public GitHub (June 2026) and was never rotated; a NAS/SMB
   password was found in 4 tracked files Nov 4 (redacted, **not rotated** by Andrew's choice; `push_github.sh` step 5 gates it).
-- Credentials live ONLY in `PASSWORDS.md` (on demand, never at boot), `/proxmox/credentials`, `/proxmox/nas_credentials`.
+- Credentials live ONLY in `PASSWORDS.md` (on demand, never at boot), `/proxmox/credentials`, `/proxmox/nas_credentials`;
+  on-host copies: `.188:/opt/monitoring/secrets/` (0600, never in git) and `/etc/fluent-bit-lab/opensearch_password` on each shipper.
+  ⛔ `opensearch.env` must KEEP the strong initial password (the image's first-start installer rejects weak ones → container won't start).
   Files say `[See PASSWORDS.md]`. `MEMORY_SECRET.md` content never goes into a tracked file.
 **Education**
 - Track 1's `figcheck.py k8s-k3s-redpanda` **exits 1 BY DESIGN** (four accepted sub-10pt figures) — do not "fix" it.
@@ -76,7 +78,7 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
 | .185 | `vm-jenkins-1` — Jenkins (Phase 17, on hold) | OpenClaw destroyed Aug 19 — nothing in `phase11` is actionable |
 | .186 | `vm-k8-redpanda-1` — k3s/Redpanda POC | FROZEN, running, `onboot 0` |
 | .187 | `vm-k3s-rancher-1` — K3s + Rancher (Phase 20) | `onboot 1`, order 4 |
-| **.188** | `vm-monitoring-1` — Prometheus, Alertmanager, Grafana, OpenSearch (Phase 22, Dec 11 2026) | `onboot 1`, order 2, `vm-critical`, NOT backed up; Grafana `:3000`, Prometheus **`:9091`** (Cockpit owns 9090), OSD `:5601` |
+| **.188** | `vm-monitoring-1` — Prometheus, Alertmanager, Grafana, OpenSearch (Phase 22, Dec 11 2026) | `onboot 1`, order 2, `vm-critical`, NOT backed up; portal `http://monitor.gothamtechnologies.com` (:80); Grafana `:3000`, Prometheus **`:9091`** (Cockpit owns 9090), OSD `:5601` |
 | .191–.193 | `docker-swarm-1/2/3` (Phase 16) | `onboot 0`, disposable |
 | **.195** | **THIS workstation `VM-UBUNTU-01` — a VMware guest on the Z8** | AI + repo + script server; not in `qm list` |
 | **.201–.205** | `vm-k8s-cka-control-1/2/3`, `worker-1/2` (Phase 18) | VMIDs = last octet; `onboot 0` |
@@ -84,6 +86,8 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
 | 9000 | `tmpl-ubuntu-2404-cloudinit` | template; never started |
 - **DHCP pool `.221–.250`.** Household: `.200` Mac mini/Plex, `.231` Denon, `.215/.217/.220` (below pool, old leases).
   **Sweep with ARP before allocating anything in `.207–.220`** (`ip neigh`, not ping — `.150` proves ping lies).
+- ⚠️ **The router's DNS (`192.168.1.1`) returns NOTHING for public names that point at private IPs** (`monitor.`, `rancher.`;
+  measured Dec 11). VMs use 8.8.8.8 and are fine; `.195` and LAN Macs ask the router. Test names with `dig @8.8.8.8`, curl with `--resolve`.
 - Pools: `rpool` (mirror 2×500 GB), `vm-critical` (mirror 2×1 TB), `vm-ephemeral` (stripe 2×1 TB, rebuildable tier).
 - All VMs: Ubuntu 24.04 LTS. Domain `gothamtechnologies.com` (Route53): `cap.*` = PROD-local on .184, `capricorn.*` = GCP on demand.
   Public ingress = Traefik on .184 only. Admin = LAN or Tailscale to the host. Web UI https://192.168.1.150:8006.
@@ -96,6 +100,10 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
   PVE showed `.184` at 90 % RAM with 72 % `MemAvailable` — it counts guest page cache).
 - **A fact in N places is N−1 lies after one edit** — `rg` for it before calling anything unresolved or stale.
 - **A check that runs BEFORE the thing that breaks it proves nothing** (the keyring false green).
+- **Rebooted is not healthy.** `refresh.sh` reported DONE on uptime while Traefik on `.184` stayed down 67 h (Dec 8–11, phase22 F1):
+  after any patch/reboot, check the SERVICE (a probe), not the host.
+- **A Docker bind mount pins the source INODE**: if the source is deleted or replaced (`rsync --delete`, rename-on-write editors/rsync),
+  the container keeps the dead one. Create mount sources in the repo before first `up`, mount directories, restart after (phase22 F11).
 - **If a spec states a number, MEASURE THAT NUMBER**; a trigger that is an opinion is an optional step.
 - **A to-do that outlives its completion invites redoing the work** — re-check "ask first" items still exist.
 - Always **independently verify what Andrew reports having done**; reversible option first; terse ≠ displeased.

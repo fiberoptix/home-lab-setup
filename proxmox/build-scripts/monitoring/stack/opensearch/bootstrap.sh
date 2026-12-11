@@ -12,7 +12,11 @@
 set -euo pipefail
 S=/opt/monitoring/secrets
 D=/opt/monitoring/opensearch
-ADMIN_PW=$(sed -n 's/^OPENSEARCH_INITIAL_ADMIN_PASSWORD=//p' $S/opensearch.env)
+# opensearch.env keeps the STRONG initial password on purpose: the image's first-start demo installer rejects
+# weak ones, so a recreated container with a weak value would not start. The live admin password (changed
+# Dec 11 by Andrew's choice) is in opensearch_admin_password.
+if [ -s $S/opensearch_admin_password ]; then ADMIN_PW=$(cat $S/opensearch_admin_password)
+else ADMIN_PW=$(sed -n 's/^OPENSEARCH_INITIAL_ADMIN_PASSWORD=//p' $S/opensearch.env); fi
 KS_PW=$(sed -n 's/^OPENSEARCH_PASSWORD=//p' $S/opensearch-dashboards.env)
 FB_PW=$(cat $S/opensearch_fluentbit_password)
 GR_PW=$(cat $S/opensearch_grafana_password)

@@ -5,7 +5,7 @@
 set -euo pipefail
 P=http://localhost:9091
 q() { curl -s "$P/api/v1/query" --data-urlencode "query=$1" | python3 -c 'import json,sys; r=json.load(sys.stdin)["data"]["result"]; print(r[0]["value"][1] if r else "n/a")'; }
-A=$(sed -n 's/^OPENSEARCH_INITIAL_ADMIN_PASSWORD=//p' /opt/monitoring/secrets/opensearch.env)
+A=$(cat /opt/monitoring/secrets/opensearch_admin_password 2>/dev/null || sed -n 's/^OPENSEARCH_INITIAL_ADMIN_PASSWORD=//p' /opt/monitoring/secrets/opensearch.env)
 echo "=== $(date '+%F %T %Z') ==="
 echo "prometheus uptime h      : $(q '(time() - process_start_time_seconds{job="prometheus"}) / 3600' | cut -c1-6)"
 echo "active series (head)     : $(q 'prometheus_tsdb_head_series')"

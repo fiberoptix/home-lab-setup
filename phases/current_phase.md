@@ -1,6 +1,6 @@
 # Current Phase
 
-**Updated:** November 27, 2026 - 1:25 PM EST
+**Updated:** December 11, 2026 - 5:50 PM EST
 
 📐 **Shape, and how to keep it:** `▶️ RESUME HERE` is the **first block** as of Aug 24 — it had been
 at line 389 under six stale session blocks, so the one thing you must read first was the one you had
@@ -30,8 +30,14 @@ terminal file. Run every step on **control-1** (`ssh agamache@192.168.1.201`) �
 **CKA work pushes to BOTH remotes, GitLab first** (still ask).
 
 🔲 **Carried / due:**
-- **Phase 22 monitoring BUILT Dec 11 (`.188`, Grafana `http://192.168.1.188:3000`)** — alerts route to `null` (enable = Andrew's
-  call); open items + the +24 h measurement (`/opt/monitoring/measurements.log`, Dec 12 17:01) in `phase22` → BUILD RESULTS.
+- 🚨 **`.183` SonarQube root disk FILLS within ~24 h** (Dec 11 17:45: 8.4 % free, ~0.5 %/h; its Elasticsearch logs "high disk
+  watermark [90%] exceeded on /opt/sonarqube/data/es8"). Alerts `HostDiskSpaceLow` + `HostDiskWillFillIn24h` firing. Find what grows
+  (read-only first), then ask Andrew: clean, or grow the 30 G disk (`qm resize` + growpart — `vm-critical` has 815 G).
+- **Phase 22 monitoring BUILT Dec 11 (`.188`)** — start at `http://192.168.1.188/` (portal; `monitor.gothamtechnologies.com` needs
+  DNS that does not filter private IPs — `MEMORY.md` §4). Alerts route to `null` (enable = Andrew's call). Open: F1 Traefik non-restart
+  root cause + pin `traefik:latest` (= 3.6.7) + a service check in `refresh.sh`; dead-man switch; logs from `.150`/`.187`; rotate the
+  runner `glrt-` token printed in the Dec 11 transcript. +24 h measurement lands Dec 12 17:01 (`/opt/monitoring/measurements.log`) →
+  copy into `phase22` (D5-style). All in `phase22` → BUILD RESULTS.
 - **Node patching drill — window OPENED Nov 27, closes ~Dec 27** (60–90 days from the Sep 28 freeze); step 0 is `sudo apt update`.
 - **Phase 21 (Matomo on `.184`) — LIVE; three checks left** (`phase21` → status): Capricorn shows >1 action after switching
   modules; a visit survives an ad blocker; from a phone on cellular `https://<WAN IP>:8443` TIMES OUT. Home IP is excluded —
@@ -50,6 +56,36 @@ step 5 now blocks known secret values. 🔓 The Aug 18 Swarm GitHub hold is lift
 
 📌 **Where the rest is:** `phases/INDEX.md` (area → file). Cluster build record, Stage 1–2 results, the four corrections that
 mislead, `c01`/`c02`/`c03` rules and the etcd/backup finding are all in `phase18`.
+
+## 📘 SESSION Dec 11, 2026 — Phase 22 monitoring: audit → plan → built (Prometheus/Grafana/Alertmanager + OpenSearch logs)
+
+🙋 *"Let's start phase22_prom-graf_monitoring … standard and best-practices monitoring and alerting … community dashboards …
+integrate email and text alerts but don't enable."* **Not a Phase 18 session** — RESUME HERE's Phase 18 next step is unchanged.
+
+### ✅ Done
+1. **Startup:** clean tree, `origin` 0/0, GitLab snapshot `main @ 8d879ca`; pools 3/11/4 % ONLINE.
+2. **Read-only audit** of `.150` + all 16 VMs + `.195` → `inventory_raw/pve_audit_2026.12/` (now **gitignored**, GitLab-only).
+   Found **F1 Traefik on `.184` DOWN 67 h** (Dec 8 `refresh.sh` docker upgrade + reboot; `unless-stopped` did not bring it back) →
+   restarted at Andrew's call 15:40, LAN 200s re-proven; F2 `.183` disk 91 %; F3 NAS 70 %; F5 no Docker `log-opts` anywhere.
+3. **Plan** (`phase22` §1–§10) → 10 questions answered (§8) → **"Go ahead"**. Andrew chose **OpenSearch over Loki** for logs and
+   **PULL** for `.184`'s logs (DMZ kept: `.184` never connects out).
+4. **Built** `vm-monitoring-1` VMID 188 `.188` + 75 scrape targets, 27 probes (all green 17:50), 41 rules (unit-tested), 9 dashboards, OpenSearch +
+   Fluent Bit on 10 hosts + the `.184` rrsync pull, portal `monitor.gothamtechnologies.com`, Alerts — investigate dashboard.
+   Every firewall change (`host.fw`, `181.fw`, `184.fw` ×2) under a 5-min auto-rollback, cancelled only after lockout checks.
+   Live controls: `.183` disk alert fired for real; `HostDown` drill on `.182` fired + resolved.
+5. Committed `1c59502` + pushed both (GitLab `85f9596` first). Logins later set to `admin`/shared password on Grafana, OpenSearch,
+   Rancher at Andrew's choice (`phase22` → Logins; old ones 401). One **STOP** mid-change — the interrupted command was empty, nothing ran.
+
+### 🚨 Found (beyond F1–F3) — full list F8–F16 in `phase22`
+- **F16 router DNS drops public→private-IP answers** (`MEMORY.md` §4). F13 OpenSearch demo users with public passwords (deleted,
+  `kibanaserver` rotated). F14 first writer role could READ (fixed to write-only, 403 proven). F10 `.184` runs `traefik:latest` = 3.6.7.
+- F12: `gitlab-runner list` printed the runner `glrt-` token into the transcript (no file) — rotate if wanted.
+- ⭐ F1 generalises: **rebooted ≠ healthy** (`MEMORY.md` §5); F11 bind mounts pin inodes (`MEMORY.md` §5).
+
+### 🔲 Open — for Andrew
+- `.183` disk (RESUME HERE, top). Enable alerting (Gmail app pw + Telegram bot → secret files, swap routes block). Dead-man switch.
+- F1 root cause / pin Traefik / `refresh.sh` service check. Logs from `.150` (would add a third-party apt repo to the hypervisor) and `.187`.
+- Router: allowlist `gothamtechnologies.com` from DNS-rebind protection (or Mac DNS 1.1.1.1) so `monitor.`/`rancher.` resolve on Wi-Fi.
 
 ## 📦 DEMOTION LOG — Aug 24 + Sep 16, 2026 (ONE block, on purpose — append a ROW, never a block)
 
