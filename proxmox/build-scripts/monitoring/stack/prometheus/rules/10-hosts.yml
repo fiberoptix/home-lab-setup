@@ -1,0 +1,90 @@
+# Host rules — trimmed from samber/awesome-prometheus-alerts (node-exporter group) and tuned to this lab.
+# severity: critical for tier critical|host (always-on service tier + the PVE host), warning otherwise.
+groups:
+  - name: hosts
+    rules:
+      - alert: HostDown
+        expr: up{job="node", tier=~"critical|host"} == 0
+        for: 3m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.instance }}: node_exporter unreachable for 3 min"
+          description: "Host down, agent stopped, or firewall changed. Check `qm status` on .150 and `systemctl status node_exporter`."
+      - alert: HostDown
+        expr: up{job="node", tier!~"critical|host"} == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }} ({{ $labels.role }}): node_exporter unreachable for 5 min"
+
+      - alert: HostDiskSpaceLow
+        expr: |
+          node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|vfat"} / node_filesystem_size_bytes < 0.10
+          and node_filesystem_readonly == 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }} {{ $labels.mountpoint }}: {{ $value | humanizePercentage }} free"
+      - alert: HostDiskSpaceCritical
+        expr: |
+          node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|vfat"} / node_filesystem_size_bytes < 0.05
+          and node_filesystem_readonly == 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.instance }} {{ $labels.mountpoint }}: {{ $value | humanizePercentage }} free"
+      - alert: HostDiskWillFillIn24h
+        expr: |
+          predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|vfat"}[6h], 24*3600) < 0
+          and node_filesystem_avail_bytes / node_filesystem_size_bytes < 0.25
+          and node_filesystem_readonly == 0
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }} {{ $labels.mountpoint }} will fill within 24 h at the 6 h trend"
+
+      - alert: HostOutOfMemory
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }}: {{ $value | humanizePercentage }} memory available"
+          description: "MemAvailable, not 'used' — PVE's own RAM figure counts guest page cache (MEMORY §5)."
+      - alert: HostOomKill
+        expr: increase(node_vmstat_oom_kill[10m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }}: kernel OOM killer fired"
+
+      - alert: HostCpuSteal
+        expr: avg without (cpu) (rate(node_cpu_seconds_total{mode="steal"}[5m])) > 0.10
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }}: {{ $value | humanizePercentage }} CPU steal"
+          description: "The host is oversubscribed on vCPU (~80 of 48 threads); %st inside the guest is the honest contention signal."
+      - alert: HostCpuTempHigh
+        expr: node_hwmon_temp_celsius{chip=~".*coretemp.*"} > 85
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }} {{ $labels.sensor }}: {{ $value }} °C (high 91, crit 101)"
+      - alert: HostCpuTempCritical
+        expr: node_hwmon_temp_celsius{chip=~".*coretemp.*"} > 95
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.instance }} {{ $labels.sensor }}: {{ $value }} °C"
+
+      - alert: SystemdUnitFailed
+        expr: node_systemd_unit_state{state="failed"} == 1
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }}: unit {{ $labels.name }} failed"
+      - alert: HostClockNotSynced
+        expr: node_timex_sync_status == 0 or abs(node_timex_offset_seconds) > 0.05
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }}: clock unsynchronised or offset > 50 ms"

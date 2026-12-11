@@ -13,6 +13,8 @@ MEMORY_SECRET.md
 github_credentials.md
 /working/
 /ddns/
+# Raw host/VM audit dumps (Phase 22+): private GitLab mirror only, never public GitHub.
+/inventory_raw/
 /proxmox/credentials
 /proxmox/nas_credentials
 # SMB password file read by setup_smb_mount.sh (GitHub-ignored, GitLab-mirrored).

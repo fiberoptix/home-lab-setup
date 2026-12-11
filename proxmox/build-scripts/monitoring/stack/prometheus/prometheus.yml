@@ -1,0 +1,143 @@
+# Phase 22 — Prometheus on vm-monitoring-1 (.188).
+# Every host-specific target lives in targets/*.yml (file_sd, re-read without a reload).
+# Labels on every target: instance=<hostname> (not ip:port), role, tier — dashboards filter on them,
+# alert routing will key on severity + role.
+
+global:
+  scrape_interval: 30s
+  scrape_timeout: 10s
+  evaluation_interval: 30s
+  external_labels:
+    lab: home-lab
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # ── the watchers ──────────────────────────────────────────────
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels: { instance: vm-monitoring-1, role: infra, tier: critical }
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["alertmanager:9093"]
+        labels: { instance: vm-monitoring-1, role: infra, tier: critical }
+  - job_name: grafana
+    static_configs:
+      - targets: ["grafana:3000"]
+        labels: { instance: vm-monitoring-1, role: infra, tier: critical }
+  - job_name: blackbox_exporter
+    static_configs:
+      - targets: ["blackbox:9115"]
+        labels: { instance: vm-monitoring-1, role: infra, tier: critical }
+
+  # ── hosts and containers ──────────────────────────────────────
+  - job_name: node
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/node.yml"]
+  - job_name: cadvisor
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/cadvisor.yml"]
+
+  # ── Proxmox VE API (read-only token pveexporter@pve!prometheus) ─
+  - job_name: pve
+    metrics_path: /pve
+    params:
+      module: [default]
+      cluster: ["1"]
+      node: ["1"]
+    static_configs:
+      - targets: ["192.168.1.150"]
+        labels: { role: infra, tier: host }
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - target_label: instance
+        replacement: pve
+      - target_label: __address__
+        replacement: pve-exporter:9221
+
+  # ── GitLab .181 bundled exporters (gitlab.rb rebind, Q6; 181.fw admits only .188) ─
+  # Measured Dec 11: ~50k series raw, most of it per-table DB stats (~1,900 tables x 8+ metrics)
+  # and per-endpoint SLI counters. Those are GitLab's internals, not infra — dropped at scrape.
+  - job_name: gitlab
+    scrape_interval: 60s
+    static_configs:
+      - targets: ["192.168.1.181:9121"]
+        labels: { instance: vm-gitlab-1, role: ci, tier: critical, exporter: redis }
+      - targets: ["192.168.1.181:9168"]
+        labels: { instance: vm-gitlab-1, role: ci, tier: critical, exporter: gitlab }
+      - targets: ["192.168.1.181:9187"]
+        labels: { instance: vm-gitlab-1, role: ci, tier: critical, exporter: postgres }
+      - targets: ["192.168.1.181:9229"]
+        labels: { instance: vm-gitlab-1, role: ci, tier: critical, exporter: workhorse }
+    metric_relabel_configs: &gitlab_drop
+      - source_labels: [__name__]
+        regex: "pg_stat_user_tables_.*|pg_statio_user_tables_.*|pg_stat_user_indexes_.*|pg_statio_user_indexes_.*|pg_total_relation_size_bytes|gitlab_database_stat_table_.*|gitlab_sli_.*"
+        action: drop
+  - job_name: gitlab_rails
+    scrape_interval: 60s
+    metrics_path: /-/metrics
+    static_configs:
+      - targets: ["192.168.1.181:80"]
+        labels: { instance: vm-gitlab-1, role: ci, tier: critical, exporter: rails }
+    metric_relabel_configs: *gitlab_drop
+
+  # ── Traefik on .184 (PROD ingress): metrics on its internal :8080 entrypoint (Q7) ─
+  - job_name: traefik
+    static_configs:
+      - targets: ["192.168.1.184:8080"]
+        labels: { instance: vm-www-1, role: prod, tier: critical }
+
+  # ── Fluent Bit log shippers (setup_fluentbit.sh --mode push publishes :2020) ─
+  # .184 is export mode (--network none): it is watched through LogPullStale instead.
+  - job_name: fluentbit
+    metrics_path: /api/v2/metrics/prometheus
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/fluentbit.yml"]
+
+  # ── NVMe SMART on the PVE host (smartctl_exporter, refreshes every 120 s) ─
+  - job_name: smartctl
+    scrape_interval: 60s
+    static_configs:
+      - targets: ["192.168.1.150:9633"]
+        labels: { instance: pve, role: infra, tier: host }
+
+  # ── kube-vip on the CKA control planes (agentless, Q3) ─────────
+  - job_name: kube_vip
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/kube_vip.yml"]
+
+  # ── blackbox probes: the user's view ──────────────────────────
+  - job_name: probe_http
+    metrics_path: /probe
+    params: { module: [http_2xx] }
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/probe_http.yml"]
+    relabel_configs: &probe_relabel
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: target
+      - source_labels: [name]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115
+  - job_name: probe_http_insecure
+    metrics_path: /probe
+    params: { module: [http_2xx_insecure] }
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/probe_http_insecure.yml"]
+    relabel_configs: *probe_relabel
+  - job_name: probe_tcp
+    metrics_path: /probe
+    params: { module: [tcp_connect] }
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/probe_tcp.yml"]
+    relabel_configs: *probe_relabel

@@ -1,0 +1,34 @@
+# node_exporter targets. instance = hostname. A host is listed here once its agent is installed
+# (www/ubuntu/setup_node_exporter.sh) — a listed-but-uninstalled host is a TargetDown alert.
+# Agentless by decision (Dec 11): .186 (frozen) and .201-.205 (CKA, c03 reset point).
+# PVE host: same script + zpool textfile (zfs_pool_*). host.fw admits only .188 on 9100/9633.
+- targets: ["192.168.1.150:9100"]
+  labels: { instance: pve, role: infra, tier: host }
+- targets: ["192.168.1.188:9100"]
+  labels: { instance: vm-monitoring-1, role: infra, tier: critical }
+- targets: ["192.168.1.180:9100"]
+  labels: { instance: vm-docker-qa-1, role: qa, tier: ephemeral }
+# .181: GitLab's BUNDLED node_exporter, rebound to 0.0.0.0:9100 in gitlab.rb (no systemd collector).
+- targets: ["192.168.1.181:9100"]
+  labels: { instance: vm-gitlab-1, role: ci, tier: critical }
+- targets: ["192.168.1.182:9100"]
+  labels: { instance: vm-gitrun-1, role: ci, tier: ephemeral }
+- targets: ["192.168.1.183:9100"]
+  labels: { instance: vm-sonarqube-1, role: ci, tier: critical }
+# .184 PROD-LOCAL: agents copied by scp (it cannot reach the script server); 184.fw admits only .188.
+- targets: ["192.168.1.184:9100"]
+  labels: { instance: vm-www-1, role: prod, tier: critical }
+- targets: ["192.168.1.185:9100"]
+  labels: { instance: vm-jenkins-1, role: ci, tier: critical }
+- targets: ["192.168.1.191:9100"]
+  labels: { instance: docker-swarm-1, role: lab, tier: ephemeral }
+- targets: ["192.168.1.192:9100"]
+  labels: { instance: docker-swarm-2, role: lab, tier: ephemeral }
+- targets: ["192.168.1.193:9100"]
+  labels: { instance: docker-swarm-3, role: lab, tier: ephemeral }
+# .195 is the workstation: a VMware guest on the Z8, NOT on the PVE host
+- targets: ["192.168.1.195:9100"]
+  labels: { instance: VM-UBUNTU-01, role: workstation, tier: external }
+# .187: rancher-monitoring's own node-exporter (hostNetwork :9796) — reused, zero change on the VM.
+- targets: ["192.168.1.187:9796"]
+  labels: { instance: vm-k3s-rancher-1, role: k8s, tier: ephemeral }

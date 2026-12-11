@@ -1,0 +1,51 @@
+# The user's view: blackbox probes + containers on the PROD box.
+groups:
+  - name: endpoints
+    rules:
+      # Phase 22 F1: Traefik on .184 was down for 67 h (Dec 8-11, 2026) and nothing said so.
+      - alert: EndpointDown
+        expr: probe_success{role="prod"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "PROD endpoint {{ $labels.instance }} failing ({{ $labels.target }})"
+          description: "Real path: public DNS -> WAN -> router hairpin -> .184 Traefik. Check `docker ps -a` on .184 first."
+      - alert: EndpointDown
+        expr: probe_success{role!="prod"} == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.role }} endpoint {{ $labels.instance }} failing ({{ $labels.target }})"
+
+      - alert: TlsCertExpiringSoon
+        expr: (probe_ssl_earliest_cert_expiry{job="probe_http"} - time()) / 86400 < 14
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }} certificate expires in {{ $value | humanize }} days (Let's Encrypt renews at 30)"
+      - alert: TlsCertExpiringSoon
+        expr: (probe_ssl_earliest_cert_expiry{job="probe_http"} - time()) / 86400 < 3
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.instance }} certificate expires in {{ $value | humanize }} days"
+
+  - name: containers
+    rules:
+      # A stopped container stops being exported, so "last seen" is read over a 24 h window: this fires
+      # for a PROD container that vanished in the last day. EndpointDown is the faster, user-facing signal.
+      - alert: ProdContainerGone
+        expr: time() - max_over_time(container_last_seen{role="prod", name!=""}[24h]) > 120
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.instance }}: container {{ $labels.name }} not seen for {{ $value | humanizeDuration }}"
+      - alert: ContainerRestartLoop
+        expr: changes(container_start_time_seconds{name!=""}[15m]) > 3
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }}: container {{ $labels.name }} restarted {{ $value }} times in 15 min"
+      - alert: ContainerOomKilled
+        expr: increase(container_oom_events_total{name!=""}[10m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }}: container {{ $labels.name }} OOM-killed"

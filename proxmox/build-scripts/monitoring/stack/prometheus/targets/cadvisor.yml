@@ -1,0 +1,21 @@
+# cAdvisor targets (www/ubuntu/setup_cadvisor.sh, port 8081). instance = hostname.
+- targets: ["192.168.1.188:8081"]
+  labels: { instance: vm-monitoring-1, role: infra, tier: critical }
+- targets: ["192.168.1.180:8081"]
+  labels: { instance: vm-docker-qa-1, role: qa, tier: ephemeral }
+- targets: ["192.168.1.182:8081"]
+  labels: { instance: vm-gitrun-1, role: ci, tier: ephemeral }
+- targets: ["192.168.1.183:8081"]
+  labels: { instance: vm-sonarqube-1, role: ci, tier: critical }
+- targets: ["192.168.1.184:8081"]
+  labels: { instance: vm-www-1, role: prod, tier: critical }
+- targets: ["192.168.1.185:8081"]
+  labels: { instance: vm-jenkins-1, role: ci, tier: critical }
+- targets: ["192.168.1.191:8081"]
+  labels: { instance: docker-swarm-1, role: lab, tier: ephemeral }
+- targets: ["192.168.1.192:8081"]
+  labels: { instance: docker-swarm-2, role: lab, tier: ephemeral }
+- targets: ["192.168.1.193:8081"]
+  labels: { instance: docker-swarm-3, role: lab, tier: ephemeral }
+- targets: ["192.168.1.195:8081"]
+  labels: { instance: VM-UBUNTU-01, role: workstation, tier: external }

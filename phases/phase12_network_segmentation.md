@@ -12,6 +12,12 @@ from "pull from registry" to "push images in."
 > `IN ACCEPT -source 192.168.1.0/24 -p tcp -dport 8443` — the Matomo UI on Traefik entrypoint `lan`. NOT forwarded by
 > the router (still 80/443 only). OUT rules untouched, so the DMZ property (`.184` cannot reach INTO the LAN) holds.
 > Backup: `/root/184.fw.bak-20261127` on the host. Details + validation: `phase21_www_analytics_matomo.md`.
+>
+> 🆕 **Dec 11, 2026 — Phase 22 (monitoring), all INBOUND from `.188` only, each added under a 5-min auto-rollback timer:**
+> `184.fw` + `IN ACCEPT -source .188 -dport 9100,8080,8081` (node_exporter, Traefik `/metrics`, cAdvisor) and
+> `+ IN ACCEPT -source .188 -dport 22` (user `logpull`, key forced to `rrsync -ro /var/log/lab-export/`). OUT rules untouched;
+> **`.184 → LAN` re-tested blocked** after each change. New `host.fw` on `.150` (`.188` → 9100, 9633) and new `181.fw`
+> (`policy_in ACCEPT`; exporter ports `.188` only). Backups `/root/184.fw.bak-20261211-*`. Details: `phase22_prom-graf_monitoring.md`.
 
 ---
 

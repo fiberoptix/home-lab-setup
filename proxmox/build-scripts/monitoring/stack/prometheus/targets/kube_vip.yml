@@ -1,0 +1,8 @@
+# kube-vip static pods on the CKA control planes expose :2112/metrics on the node (measured Dec 11).
+# Read-only scrape; nothing installed on the cluster (Q3).
+- targets: ["192.168.1.201:2112"]
+  labels: { instance: vm-k8s-cka-control-1, role: k8s-cka, tier: critical }
+- targets: ["192.168.1.202:2112"]
+  labels: { instance: vm-k8s-cka-control-2, role: k8s-cka, tier: critical }
+- targets: ["192.168.1.203:2112"]
+  labels: { instance: vm-k8s-cka-control-3, role: k8s-cka, tier: critical }

@@ -1,0 +1,25 @@
+# Public sites via the REAL path: public DNS -> WAN IP -> router hairpin -> .184 Traefik (verified from .188, Dec 11).
+# A failure here is what nobody saw for 67 h on Dec 8-11 (phase22 F1).
+- targets: ["https://cap.gothamtechnologies.com/"]
+  labels: { name: cap-prod, role: prod, tier: critical, host: vm-www-1 }
+- targets: ["https://dionysus.gothamtechnologies.com/"]
+  labels: { name: dionysus-prod, role: prod, tier: critical, host: vm-www-1 }
+- targets: ["https://www.gothamtechnologies.com/"]
+  labels: { name: splash-www, role: prod, tier: critical, host: vm-www-1 }
+# LAN services
+- targets: ["http://192.168.1.181/users/sign_in"]
+  labels: { name: gitlab-web, role: ci, tier: critical, host: vm-gitlab-1 }
+- targets: ["http://192.168.1.183:9000/api/system/status"]
+  labels: { name: sonarqube-web, role: ci, tier: critical, host: vm-sonarqube-1 }
+- targets: ["http://192.168.1.185:8080/login"]
+  labels: { name: jenkins-web, role: ci, tier: critical, host: vm-jenkins-1 }
+- targets: ["http://192.168.1.180:5001/"]
+  labels: { name: capricorn-qa, role: qa, tier: ephemeral, host: vm-docker-qa-1 }
+- targets: ["http://192.168.1.180:5101/"]
+  labels: { name: dionysus-qa, role: qa, tier: ephemeral, host: vm-docker-qa-1 }
+- targets: ["http://192.168.1.191:5001/"]
+  labels: { name: capricorn-swarm, role: lab, tier: ephemeral, host: docker-swarm-1 }
+- targets: ["http://hello-rancher.gothamtechnologies.com/"]
+  labels: { name: hello-rancher, role: k8s, tier: ephemeral, host: vm-k3s-rancher-1 }
+- targets: ["http://192.168.1.195/"]
+  labels: { name: script-server, role: workstation, tier: external, host: VM-UBUNTU-01 }

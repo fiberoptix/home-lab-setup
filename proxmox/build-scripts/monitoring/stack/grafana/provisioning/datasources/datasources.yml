@@ -1,0 +1,41 @@
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 30s
+      httpMethod: POST
+  # Logs (OpenSearch, Q2). Read-only user `grafana` (role logs_reader: logs-* only, cannot write).
+  - name: OpenSearch Logs
+    uid: opensearch-logs
+    type: grafana-opensearch-datasource
+    access: proxy
+    url: https://opensearch:9200
+    editable: false
+    basicAuth: true
+    basicAuthUser: grafana
+    secureJsonData:
+      basicAuthPassword: $__file{/run/secrets/opensearch_grafana_password}
+    jsonData:
+      database: "logs-*"
+      timeField: "@timestamp"
+      flavor: opensearch
+      version: "3.10.1"
+      tlsSkipVerify: true
+      logMessageField: message
+      logLevelField: level
+      maxConcurrentShardRequests: 5
+  - name: Alertmanager
+    uid: alertmanager
+    type: alertmanager
+    access: proxy
+    url: http://alertmanager:9093
+    editable: false
+    jsonData:
+      implementation: prometheus
+      handleGrafanaManagedAlerts: false

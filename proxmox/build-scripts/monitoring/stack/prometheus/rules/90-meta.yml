@@ -1,0 +1,40 @@
+# Targets other than node_exporter, and the monitoring stack itself.
+groups:
+  - name: meta-targets
+    rules:
+      - alert: TargetDown
+        expr: up{job!~"node|probe_.*"} == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.job }} target {{ $labels.instance }} down for 5 min"
+
+  - name: meta-prometheus
+    rules:
+      - alert: PrometheusConfigReloadFailed
+        expr: prometheus_config_last_reload_successful == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Prometheus config reload failed — running on the previous config"
+      - alert: PrometheusRuleEvaluationFailures
+        expr: increase(prometheus_rule_evaluation_failures_total[10m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Prometheus rule group {{ $labels.rule_group }} failing to evaluate"
+      - alert: PrometheusTsdbCompactionsFailing
+        expr: increase(prometheus_tsdb_compactions_failed_total[3h]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Prometheus TSDB compactions failing"
+      - alert: PrometheusTsdbNearSizeCap
+        expr: prometheus_tsdb_storage_blocks_bytes > 35 * 1024^3
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "TSDB {{ $value | humanize1024 }}B — retention.size=40GB will start trimming history before 30 days"
+      - alert: AlertmanagerNotificationsFailing
+        expr: increase(alertmanager_notifications_failed_total[15m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Alertmanager failing to deliver via {{ $labels.integration }}"

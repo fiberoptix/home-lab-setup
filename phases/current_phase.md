@@ -30,6 +30,8 @@ terminal file. Run every step on **control-1** (`ssh agamache@192.168.1.201`) �
 **CKA work pushes to BOTH remotes, GitLab first** (still ask).
 
 🔲 **Carried / due:**
+- **Phase 22 monitoring BUILT Dec 11 (`.188`, Grafana `http://192.168.1.188:3000`)** — alerts route to `null` (enable = Andrew's
+  call); open items + the +24 h measurement (`/opt/monitoring/measurements.log`, Dec 12 17:01) in `phase22` → BUILD RESULTS.
 - **Node patching drill — window OPENED Nov 27, closes ~Dec 27** (60–90 days from the Sep 28 freeze); step 0 is `sudo apt update`.
 - **Phase 21 (Matomo on `.184`) — LIVE; three checks left** (`phase21` → status): Capricorn shows >1 action after switching
   modules; a visit survives an ad blocker; from a phone on cellular `https://<WAN IP>:8443` TIMES OUT. Home IP is excluded —

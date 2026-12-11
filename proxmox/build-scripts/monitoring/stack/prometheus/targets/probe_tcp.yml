@@ -1,0 +1,23 @@
+# Agentless hosts (Q3/Q4) and per-node API ports. .186's /readyz is 401 anonymously, so TCP only.
+- targets: ["192.168.1.186:6443"]
+  labels: { name: k3s-redpanda-api, role: lab, tier: ephemeral, host: vm-k8-redpanda-1 }
+- targets: ["192.168.1.186:22"]
+  labels: { name: k3s-redpanda-ssh, role: lab, tier: ephemeral, host: vm-k8-redpanda-1 }
+- targets: ["192.168.1.201:6443"]
+  labels: { name: cka-control-1-api, role: k8s-cka, tier: critical, host: vm-k8s-cka-control-1 }
+- targets: ["192.168.1.202:6443"]
+  labels: { name: cka-control-2-api, role: k8s-cka, tier: critical, host: vm-k8s-cka-control-2 }
+- targets: ["192.168.1.203:6443"]
+  labels: { name: cka-control-3-api, role: k8s-cka, tier: critical, host: vm-k8s-cka-control-3 }
+- targets: ["192.168.1.204:10250"]
+  labels: { name: cka-worker-1-kubelet, role: k8s-cka, tier: critical, host: vm-k8s-cka-worker-1 }
+- targets: ["192.168.1.205:10250"]
+  labels: { name: cka-worker-2-kubelet, role: k8s-cka, tier: critical, host: vm-k8s-cka-worker-2 }
+- targets: ["192.168.1.191:2377"]
+  labels: { name: swarm-manager-1, role: lab, tier: ephemeral, host: docker-swarm-1 }
+- targets: ["192.168.1.188:9200"]
+  labels: { name: opensearch-api, role: infra, tier: critical, host: vm-monitoring-1 }
+- targets: ["192.168.1.188:5601"]
+  labels: { name: opensearch-dashboards, role: infra, tier: critical, host: vm-monitoring-1 }
+- targets: ["192.168.1.120:445"]
+  labels: { name: nas-smb, role: infra, tier: host, host: nas }

@@ -37,6 +37,8 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
 - **`.184` Traefik: every router MUST carry `entrypoints=websecure`** (or `lan` for Matomo only). An unpinned router also attaches
   to the LAN-only `lan` :8443 entrypoint (Matomo UI). Matomo owns `/s/a.js` + `/s/a.php` on the dionysus/cap hosts (`phase21`).
   **Matomo upgrades ONLY via `/opt/matomo/upgrade.sh`** — a plain `docker compose up -d` after a tag change silently keeps the OLD code.
+- **Monitoring (Phase 22, `.188`):** `.186` + `.201–.205` stay **agentless** (c03 fingerprint). `host.fw`/`181.fw`/`184.fw` admit only `.188`
+  to exporter ports. `.184` logs are **PULLED** (`logpull` key = `rrsync -ro` one dir); `.184` never connects out. Alerts route to `null` until enabled.
 - **The Proxmox host does NOT answer ping** (datacenter firewall). Use `ssh` or `nc -z .150 8006`.
 - Login user on every VM is **`agamache`**, never `andrew` (a wrong user looks exactly like a missing key).
   Host key auth works via `/root/.ssh/authorized_keys2` — **not** `authorized_keys` (a PVE-managed symlink).
@@ -50,7 +52,7 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
   `proxmox/build-scripts/move_k8s_node_pool.sh` (`--dry-run` only unless told).
 - **`refresh.sh` is the ONLY patch path** (`unattended-upgrades`/apt timers are *masked* everywhere). `.186`, `.191`–`.193`
   and `.201`–`.205` get NO automatic patching. `qm set` on a running VM only STAGES a CPU/RAM change.
-- **`onboot` describes the NEXT boot, not now.** `onboot 1`: 180–185, 187. `onboot 0`: 186, 191–193, 201–205 (after a
+- **`onboot` describes the NEXT boot, not now.** `onboot 1`: 180–185, 187, 188. `onboot 0`: 186, 191–193, 201–205 (after a
   host reboot start them by hand; Swarm first for Phase 17). Startup order ≠ readiness.
 - Kernel: host pinned to **`7.0.14-26-pve`** (since Oct 27, 2026; fallbacks `7.0.14-4`, `7.0.6-2`). Test with `--next-boot`.
 **Secrets / git**
@@ -74,6 +76,7 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
 | .185 | `vm-jenkins-1` — Jenkins (Phase 17, on hold) | OpenClaw destroyed Aug 19 — nothing in `phase11` is actionable |
 | .186 | `vm-k8-redpanda-1` — k3s/Redpanda POC | FROZEN, running, `onboot 0` |
 | .187 | `vm-k3s-rancher-1` — K3s + Rancher (Phase 20) | `onboot 1`, order 4 |
+| **.188** | `vm-monitoring-1` — Prometheus, Alertmanager, Grafana, OpenSearch (Phase 22, Dec 11 2026) | `onboot 1`, order 2, `vm-critical`, NOT backed up; Grafana `:3000`, Prometheus **`:9091`** (Cockpit owns 9090), OSD `:5601` |
 | .191–.193 | `docker-swarm-1/2/3` (Phase 16) | `onboot 0`, disposable |
 | **.195** | **THIS workstation `VM-UBUNTU-01` — a VMware guest on the Z8** | AI + repo + script server; not in `qm list` |
 | **.201–.205** | `vm-k8s-cka-control-1/2/3`, `worker-1/2` (Phase 18) | VMIDs = last octet; `onboot 0` |
@@ -107,4 +110,4 @@ Infra facts: `phase7` → DIONYSUS. Its own lab notes: `../dionysus/project/LAB_
 ## 7. Where things are (this is the whole loading contract)
 `CURSOR_RULES` → this file → `phases/current_phase.md` RESUME HERE → **`phases/INDEX.md`** (area → file → cost of skipping)
 → `MEMORY_SECRET.md`. **First touch of an area: read its INDEX row's file and SAY which file you read.**
-**CURRENT PHASE: 18 — Kubernetes/CKA (Stage 3 drills).** Jenkins (17) on hold. Phases 0–16, 19 closed; 20 built.
+**CURRENT PHASE: 18 — Kubernetes/CKA (Stage 3 drills).** Jenkins (17) on hold. Phases 0–16, 19 closed; 20 built; 22 (monitoring) built Dec 11.

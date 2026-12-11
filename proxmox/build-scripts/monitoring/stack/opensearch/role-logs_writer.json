@@ -1,0 +1,7 @@
+{
+  "description": "Phase 22: Fluent Bit shippers may create and WRITE logs-* indices - not read them (the key sits on every host)",
+  "cluster_permissions": ["cluster_monitor", "indices:data/write/bulk"],
+  "index_permissions": [
+    { "index_patterns": ["logs-*"], "allowed_actions": ["write", "create_index", "indices:admin/mapping/put"] }
+  ]
+}

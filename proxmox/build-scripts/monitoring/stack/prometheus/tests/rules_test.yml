@@ -1,0 +1,79 @@
+# promtool test rules tests/rules_test.yml — run by 2-deploy-stack.sh before every deploy.
+# Each case is a failure seen in this lab on Dec 11, 2026, replayed as synthetic series.
+rule_files:
+  - ../rules/10-hosts.yml
+  - ../rules/20-pve-storage.yml
+  - ../rules/30-endpoints.yml
+
+evaluation_interval: 1m
+
+tests:
+  # F1: Traefik down -> the public site probe fails. Must be CRITICAL within 2 min.
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="probe_http",instance="cap-prod",target="https://cap.gothamtechnologies.com/",role="prod",tier="critical",host="vm-www-1"}'
+        values: '1 1 0 0 0 0 0 0'
+      - series: 'probe_success{job="probe_http",instance="capricorn-qa",target="http://192.168.1.180:5001/",role="qa",tier="ephemeral",host="vm-docker-qa-1"}'
+        values: '1 1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: EndpointDown
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: EndpointDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: probe_http
+              instance: cap-prod
+              target: https://cap.gothamtechnologies.com/
+              role: prod
+              tier: critical
+              host: vm-www-1
+            exp_annotations:
+              summary: "PROD endpoint cap-prod failing (https://cap.gothamtechnologies.com/)"
+              description: "Real path: public DNS -> WAN -> router hairpin -> .184 Traefik. Check `docker ps -a` on .184 first."
+
+  # F2: SonarQube root at 9.3 % free (2.8 G of 30 G) -> warning, not critical.
+  - interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{job="node",instance="vm-sonarqube-1",role="ci",tier="critical",device="/dev/sda2",fstype="ext4",mountpoint="/"}'
+        values: '2.8e9x20'
+      - series: 'node_filesystem_size_bytes{job="node",instance="vm-sonarqube-1",role="ci",tier="critical",device="/dev/sda2",fstype="ext4",mountpoint="/"}'
+        values: '30e9x20'
+      - series: 'node_filesystem_readonly{job="node",instance="vm-sonarqube-1",role="ci",tier="critical",device="/dev/sda2",fstype="ext4",mountpoint="/"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: HostDiskSpaceLow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node
+              instance: vm-sonarqube-1
+              role: ci
+              tier: critical
+              device: /dev/sda2
+              fstype: ext4
+              mountpoint: /
+            exp_annotations:
+              summary: "vm-sonarqube-1 /: 9.333% free"
+      - eval_time: 12m
+        alertname: HostDiskSpaceCritical
+        exp_alerts: []
+
+  # Thin pool past the STOP line -> critical after 5 min; the 70 % warning needs 15 min.
+  - interval: 1m
+    input_series:
+      - series: 'zfs_pool_capacity_percent{job="node",instance="pve",role="infra",tier="host",pool="vm-ephemeral"}'
+        values: '85x20'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: ZfsPoolCapacityCritical
+        exp_alerts:
+          - exp_labels: { severity: critical, job: node, instance: pve, role: infra, tier: host, pool: vm-ephemeral }
+            exp_annotations:
+              summary: "ZFS vm-ephemeral at 85% CAP — thin pool: when it fills, EVERY VM on it stalls"
+      - eval_time: 6m
+        alertname: ZfsPoolCapacityHigh
+        exp_alerts: []

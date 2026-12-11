@@ -1,0 +1,6 @@
+[Unit]
+Description=Write ZFS pool CAP/health for node_exporter textfile collector (Phase 22)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/zpool-textfile.sh

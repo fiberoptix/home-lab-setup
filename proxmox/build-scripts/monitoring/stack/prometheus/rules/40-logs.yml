@@ -1,0 +1,28 @@
+# The log pipeline watched by the metrics pipeline (Phase 22, OpenSearch tier).
+groups:
+  - name: logs
+    rules:
+      - alert: LogShipperOutputErrors
+        expr: increase(fluentbit_output_errors_total[15m]) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }}: Fluent Bit output {{ $labels.name }} errors — logs buffering on disk (512M cap)"
+      - alert: LogShipperRetriesExhausted
+        expr: increase(fluentbit_output_retries_failed_total[15m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }}: Fluent Bit dropped chunks after retries — log lines LOST"
+      # .184 (DMZ) is pulled, not pushed: freshness of the last successful rsync from vm-monitoring-1
+      - alert: LogPullStale
+        expr: time() - logpull_last_success_timestamp_seconds > 600
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "No successful log pull from {{ $labels.source }} for {{ $value | humanizeDuration }} (logpull-vm-www-1.timer on .188)"
+      - alert: LogPullMetricMissing
+        expr: absent(logpull_last_success_timestamp_seconds{source="vm-www-1"})
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "logpull freshness metric absent (textfile on vm-monitoring-1 never written?)"

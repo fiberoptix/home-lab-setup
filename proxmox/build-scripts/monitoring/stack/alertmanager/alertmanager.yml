@@ -1,0 +1,68 @@
+# Phase 22 — Alertmanager on vm-monitoring-1.
+# 🚨 NOTHING IS SENT: every route ends at "null" (Andrew, Dec 11 2026: integrate email + Telegram, don't enable yet).
+# Secrets are files under /etc/alertmanager-secrets (host: /opt/monitoring/secrets/alertmanager, 0600, never in git).
+#
+# TO ENABLE (later): put the real values in the three secret files, then replace the `routes:` block with
+#     routes:
+#       - matchers: [ alertname = "Watchdog" ]
+#         receiver: "null"            # -> the dead-man heartbeat receiver once one exists
+#       - matchers: [ severity = "critical" ]
+#         receiver: email-and-telegram
+#       - matchers: [ severity = "warning" ]
+#         receiver: email-gmail
+# and run: docker exec alertmanager amtool check-config /etc/alertmanager/alertmanager.yml
+#          curl -X POST http://localhost:9093/-/reload
+
+global:
+  resolve_timeout: 5m
+  smtp_smarthost: smtp.gmail.com:587
+  smtp_from: andrew.gamache@gmail.com
+  smtp_auth_username: andrew.gamache@gmail.com
+  smtp_auth_identity: andrew.gamache@gmail.com
+  smtp_auth_password_file: /etc/alertmanager-secrets/smtp_password
+  smtp_require_tls: true
+
+route:
+  receiver: "null"
+  group_by: [alertname, instance]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: [ alertname = "Watchdog" ]
+      receiver: "null"
+
+inhibit_rules:
+  # a critical alert silences the matching warning for the same thing
+  - source_matchers: [ severity = "critical" ]
+    target_matchers: [ severity = "warning" ]
+    equal: [alertname, instance]
+  # a host that is down explains every other alert from it
+  - source_matchers: [ alertname = "HostDown" ]
+    target_matchers: [ severity =~ "warning|info" ]
+    equal: [instance]
+
+receivers:
+  - name: "null"
+
+  - name: email-gmail
+    email_configs:
+      - to: andrew.gamache@gmail.com
+        send_resolved: true
+
+  - name: telegram
+    telegram_configs:
+      - bot_token_file: /etc/alertmanager-secrets/telegram_bot_token
+        chat_id_file: /etc/alertmanager-secrets/telegram_chat_id
+        parse_mode: HTML
+        send_resolved: true
+
+  - name: email-and-telegram
+    email_configs:
+      - to: andrew.gamache@gmail.com
+        send_resolved: true
+    telegram_configs:
+      - bot_token_file: /etc/alertmanager-secrets/telegram_bot_token
+        chat_id_file: /etc/alertmanager-secrets/telegram_chat_id
+        parse_mode: HTML
+        send_resolved: true

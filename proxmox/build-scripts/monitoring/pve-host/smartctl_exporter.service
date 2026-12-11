@@ -1,0 +1,14 @@
+# Managed by install-pve-host-exporters.sh (Phase 22). Runs as root: smartctl needs raw device access.
+[Unit]
+Description=Prometheus smartctl_exporter (NVMe health, wear, temperature)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/smartctl_exporter \
+  --web.listen-address=:9633 \
+  --smartctl.interval=120s
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

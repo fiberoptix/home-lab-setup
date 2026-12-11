@@ -1,0 +1,127 @@
+# vm-monitoring-1 (.188) — Phase 22 monitoring stack. Deployed to /opt/monitoring by 2-deploy-stack.sh.
+# Host agents (node_exporter, cAdvisor) are NOT here: every host, this one included, gets them from
+# www/ubuntu/setup_node_exporter.sh + setup_cadvisor.sh so there is one way to install them.
+#
+# restart: always, not unless-stopped — on Dec 8, 2026 an unless-stopped Traefik on .184 stayed down
+# for 67 h after a docker upgrade + reboot (phase22 F1). The monitor has to come back on its own.
+#
+# Host ports: Prometheus UI is on 9091 because Cockpit (fleet standard) owns 9090 on every VM.
+
+name: monitoring
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: prometheus
+    restart: always
+    logging: *logging
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=40GB
+      - --web.enable-lifecycle
+      - --web.external-url=http://192.168.1.188:9091/
+    ports: ["9091:9090"]
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    container_name: alertmanager
+    restart: always
+    logging: *logging
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.external-url=http://192.168.1.188:9093/
+    ports: ["9093:9093"]
+    volumes:
+      - ./alertmanager:/etc/alertmanager:ro
+      - ./secrets/alertmanager:/etc/alertmanager-secrets:ro
+      - alertmanager_data:/alertmanager
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    container_name: grafana
+    restart: always
+    logging: *logging
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_SERVER_ROOT_URL: http://192.168.1.188:3000/
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/lab/lab-overview.json
+      GF_PLUGINS_PREINSTALL_SYNC: grafana-opensearch-datasource@2.34.9
+    ports: ["3000:3000"]
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./secrets/grafana_admin_password:/run/secrets/grafana_admin_password:ro
+      - ./secrets/opensearch_grafana_password:/run/secrets/opensearch_grafana_password:ro
+      - grafana_data:/var/lib/grafana
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.30.0
+    container_name: blackbox
+    restart: always
+    logging: *logging
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes:
+      - ./blackbox:/etc/blackbox:ro
+
+  pve-exporter:
+    image: prompve/prometheus-pve-exporter:3.12.0
+    container_name: pve-exporter
+    restart: always
+    logging: *logging
+    env_file: ./secrets/pve.env
+
+  # ── logs (Q2: OpenSearch over Loki, Andrew Dec 11) ──────────────────────────────
+  # Single node, security plugin ON (demo TLS certs; demo users removed by 3-opensearch-bootstrap.sh).
+  # Host needs vm.max_map_count=262144 (/etc/sysctl.d/90-opensearch.conf). 30-day delete = ISM policy.
+  opensearch:
+    image: opensearchproject/opensearch:3.10.1
+    container_name: opensearch
+    restart: always
+    logging: *logging
+    environment:
+      discovery.type: single-node
+      cluster.name: lab-logs
+      node.name: opensearch
+      bootstrap.memory_lock: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms4g -Xmx4g"
+    env_file: ./secrets/opensearch.env          # OPENSEARCH_INITIAL_ADMIN_PASSWORD (first start only)
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+      nofile: { soft: 65536, hard: 65536 }
+    mem_limit: 6g
+    ports: ["9200:9200"]                         # shippers on the LAN; every request authenticated
+    volumes:
+      - opensearch_data:/usr/share/opensearch/data
+
+  opensearch-dashboards:
+    image: opensearchproject/opensearch-dashboards:3.10.0   # 3.10.1 was a server-only patch; same minor = compatible
+    container_name: opensearch-dashboards
+    restart: always
+    logging: *logging
+    environment:
+      OPENSEARCH_HOSTS: '["https://opensearch:9200"]'
+      OPENSEARCH_USERNAME: kibanaserver
+    env_file: ./secrets/opensearch-dashboards.env   # OPENSEARCH_PASSWORD (rotated off the demo default)
+    mem_limit: 1536m
+    ports: ["5601:5601"]
+    depends_on: [opensearch]
+
+volumes:
+  prometheus_data:
+  alertmanager_data:
+  grafana_data:
+  opensearch_data:

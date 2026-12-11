@@ -1,0 +1,28 @@
+{
+  "index_patterns": ["logs-*"],
+  "priority": 100,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "index.refresh_interval": "10s"
+    },
+    "mappings": {
+      "dynamic_templates": [
+        { "strings_as_keyword": { "match_mapping_type": "string", "mapping": { "type": "keyword", "ignore_above": 2048 } } }
+      ],
+      "properties": {
+        "@timestamp":      { "type": "date" },
+        "message":         { "type": "text" },
+        "host":            { "type": "keyword" },
+        "role":            { "type": "keyword" },
+        "source":          { "type": "keyword" },
+        "unit":            { "type": "keyword" },
+        "container":       { "type": "keyword" },
+        "compose_project": { "type": "keyword" },
+        "stream":          { "type": "keyword" },
+        "level":           { "type": "keyword" }
+      }
+    }
+  }
+}
