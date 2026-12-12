@@ -38,7 +38,8 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
   to the LAN-only `lan` :8443 entrypoint (Matomo UI). Matomo owns `/s/a.js` + `/s/a.php` on the dionysus/cap hosts (`phase21`).
   **Matomo upgrades ONLY via `/opt/matomo/upgrade.sh`** — a plain `docker compose up -d` after a tag change silently keeps the OLD code.
 - **Monitoring (Phase 22, `.188`):** `.186` + `.201–.205` stay **agentless** (c03 fingerprint). `host.fw`/`181.fw`/`184.fw` admit only `.188`
-  to exporter ports. `.184` logs are **PULLED** (`logpull` key = `rrsync -ro` one dir); `.184` never connects out. Alerts route to `null` until enabled.
+  to exporter ports. `.184` logs are **PULLED** (`logpull` key = `rrsync -ro` one dir); `.184` never connects out. **Alerts LIVE (Phase 23):** critical →
+  Telegram channel GothamLabAlerts + email · warning → email · notice → Telegram · Watchdog → healthchecks.io dead-man.
 - **The Proxmox host does NOT answer ping** (datacenter firewall). Use `ssh` or `nc -z .150 8006`.
 - Login user on every VM is **`agamache`**, never `andrew` (a wrong user looks exactly like a missing key).
   Host key auth works via `/root/.ssh/authorized_keys2` — **not** `authorized_keys` (a PVE-managed symlink).
@@ -65,7 +66,7 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
   `https://<name>.gothamtechnologies.com` → host:port through Traefik on **vm-edge-1 `.190`** (wildcard cert), local DNS only. Never a `.lab` name,
   never a port in the URL, never a Route53 record for a LAN-only site, never a name Route53 already has (the script refuses).
   If it should use SSO: register THAT https URL in `sso/stack/realm/configure.sh` → `sso/3-configure-realm.sh`, keep its local admin.
-  Whole new-VM / new-service checklist: `reference/vm_standard.md` § 0.
+  **Every new service/VM/web UI → run `SERVICE_CONNECTOR`** (repo root; ends with `tools/lab_audit.py` = GAPS none).
 - **Nothing at runtime may depend on `.195`** (VMware Desktop guest, paused routinely; `tier: external` never alerts).
   **vm-edge-1 `.190` = the lab front door**: CoreDNS (lab DNS) + Traefik (site proxy), deployed only by `edge/deploy.sh`
   (machine names: `edge/dns/config/lab.hosts`). Servers + PVE use it via `www/ubuntu/setup_lab_dns.sh` (resolved global `.190` +
@@ -73,7 +74,7 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
 - **Portainer CE on `.180`** (`https://portainer.gothamtechnologies.com`, `portainer/deploy.sh`) views/inspects containers on `.180 .183
   .188 .189 .190` + the Swarm (agents answer only `.180` + AGENT_SECRET). ⛔ **No agent on `.184`** (Andrew, Dec 11): it would make
   the QA box that runs CI-deployed code a key to PROD. History/alerts stay in Grafana/Alertmanager.
-- **`onboot` describes the NEXT boot, not now.** `onboot 1`: 180–185, 187, 188. `onboot 0`: 186, 191–193, 201–205 (after a
+- **`onboot` describes the NEXT boot, not now.** `onboot 1`: 180–185, 187–190 (190 edge = order 1, with GitLab). `onboot 0`: 186, 191–193, 201–205 (after a
   host reboot start them by hand; Swarm first for Phase 17). Startup order ≠ readiness.
 - Kernel: host pinned to **`7.0.14-26-pve`** (since Oct 27, 2026; fallbacks `7.0.14-4`, `7.0.6-2`). Test with `--next-boot`.
 **Secrets / git**
@@ -81,7 +82,8 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
 - **A purge is not a rotation**: the master password leaked to public GitHub (June 2026) and was never rotated; a NAS/SMB
   password was found in 4 tracked files Nov 4 (redacted, **not rotated** by Andrew's choice; `push_github.sh` step 5 gates it).
 - Credentials live ONLY in `PASSWORDS.md` (on demand, never at boot), `/proxmox/credentials`, `/proxmox/nas_credentials`;
-  on-host copies: `.188:/opt/monitoring/secrets/` (0600, never in git) and `/etc/fluent-bit-lab/opensearch_password` on each shipper.
+  on-host copies (0600, never in git): `.188:/opt/monitoring/secrets/`, `.189:/opt/sso/secrets/` (+ `clients/*.secret`), `.190:/opt/edge/secrets/`,
+  `.180:/opt/portainer/secrets/`, `/etc/fluent-bit-lab/opensearch_password` on each shipper. Scripts read `- KEY: `value`` lines from PASSWORDS.md.
   ⛔ `opensearch.env` must KEEP the strong initial password (the image's first-start installer rejects weak ones → container won't start).
   Files say `[See PASSWORDS.md]`. `MEMORY_SECRET.md` content never goes into a tracked file.
 **Education**
@@ -93,13 +95,15 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
 |---|---|---|
 | **.150** | Proxmox (HP Z6 G4, 192 GB, PVE 9.2.24) | `ssh root@…` key auth; **no ping**; Tailscale runs ON it (subnet router, `pve` 100.108.209.77) |
 | .120 | NAS (Synology, SMB) | `fiberoptix`; backups, `/mnt/DevShare` |
-| **.180** | `vm-docker-qa-1` — Capricorn QA + Dionysus QA (`:5101`/`:5102`) | plain docker compose (not Swarm/k8s); VMID 200 is free |
+| **.180** | `vm-docker-qa-1` — Capricorn QA + Dionysus QA (`:5101`/`:5102`) + **Portainer server** (`:9443`) | plain docker compose (not Swarm/k8s); VMID 200 is free |
 | .181 / .182 / .183 | GitLab / `vm-gitrun-1` (runner; `gitlab-runner-1` is only the registration name) / `vm-sonarqube-1` | |
 | **.184** | `vm-www-1` — Traefik + Capricorn PROD + splash + **Dionysus PROD** (Nov 27, 2026) | PROD-LOCAL, no NAS, no backups (by decision); Traefik access log since Nov 27; **Matomo UI `https://192.168.1.184:8443` (LAN only)** |
 | .185 | `vm-jenkins-1` — Jenkins (Phase 17, on hold) | OpenClaw destroyed Aug 19 — nothing in `phase11` is actionable |
 | .186 | `vm-k8-redpanda-1` — k3s/Redpanda POC | FROZEN, running, `onboot 0` |
 | .187 | `vm-k3s-rancher-1` — K3s + Rancher (Phase 20) | `onboot 1`, order 4 |
-| **.188** | `vm-monitoring-1` — Prometheus, Alertmanager, Grafana, OpenSearch (Phase 22, Dec 11 2026) | `onboot 1`, order 2, `vm-critical`, NOT backed up; portal `http://monitor.gothamtechnologies.com` (:80); Grafana `:3000`, Prometheus **`:9091`** (Cockpit owns 9090), OSD `:5601` |
+| **.188** | `vm-monitoring-1` — Prometheus, Alertmanager, Grafana, OpenSearch (Phase 22) — monitoring ONLY | `onboot 1`, order 2, `vm-critical`, NOT backed up (decision); portal `http://monitor.gothamtechnologies.com` (:80); sites `grafana.` `logs.` `prometheus.` `alerts.`; Prometheus **`:9091`** (Cockpit owns 9090) |
+| **.189** | `vm-sso-1` — Keycloak 26.8 + Postgres + Traefik (Phase 23) | `onboot 1`, order 3, `vm-critical`, nightly backup; `https://sso.gothamtechnologies.com` (Route53 A); realm `lab` |
+| **.190** | `vm-edge-1` — CoreDNS (lab DNS) + Traefik site proxy, wildcard cert (Phase 23) | `onboot 1`, **order 1**, `vm-critical`, nightly backup; `edge/deploy.sh` |
 | .191–.193 | `docker-swarm-1/2/3` (Phase 16) | `onboot 0`, disposable |
 | **.195** | **THIS workstation `VM-UBUNTU-01` — a VMware guest on the Z8** | AI + repo + script server; not in `qm list` |
 | **.201–.205** | `vm-k8s-cka-control-1/2/3`, `worker-1/2` (Phase 18) | VMIDs = last octet; `onboot 0` |
@@ -107,8 +111,9 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
 | 9000 | `tmpl-ubuntu-2404-cloudinit` | template; never started |
 - **DHCP pool `.221–.250`.** Household: `.200` Mac mini/Plex, `.231` Denon, `.215/.217/.220` (below pool, old leases).
   **Sweep with ARP before allocating anything in `.207–.220`** (`ip neigh`, not ping — `.150` proves ping lies).
-- ⚠️ **The router's DNS (`192.168.1.1`) returns NOTHING for public names that point at private IPs** (`monitor.`, `rancher.`;
-  measured Dec 11). VMs use 8.8.8.8 and are fine; `.195` and LAN Macs ask the router. Test names with `dig @8.8.8.8`, curl with `--resolve`.
+- ⚠️ **The router's DNS (`192.168.1.1`) returns NOTHING for public names that point at private IPs** (`monitor.`, `sso.`, `gitlab.`;
+  F16) and cannot hand out other DNS servers (G3100, F18). Lab servers + PVE + Andrew's desktop use the lab DNS **`.190`** (+ 8.8.8.8);
+  **`.195` still asks the router** → test with `dig @192.168.1.190`, curl with `--resolve <name>:443:<ip>`.
 - Pools: `rpool` (mirror 2×500 GB), `vm-critical` (mirror 2×1 TB), `vm-ephemeral` (stripe 2×1 TB, rebuildable tier).
 - All VMs: Ubuntu 24.04 LTS. Domain `gothamtechnologies.com` (Route53): `cap.*` = PROD-local on .184, `capricorn.*` = GCP on demand.
   Public ingress = Traefik on .184 only. Admin = LAN or Tailscale to the host. Web UI https://192.168.1.150:8006.
@@ -128,6 +133,10 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
 - **If a spec states a number, MEASURE THAT NUMBER**; a trigger that is an opinion is an optional step.
 - **A to-do that outlives its completion invites redoing the work** — re-check "ask first" items still exist.
 - Always **independently verify what Andrew reports having done**; reversible option first; terse ≠ displeased.
+- **A resolver list is not a priority list**: systemd-resolved stays on whichever server answered last (lab servers sat on 8.8.8.8);
+  for "local first, public fallback" use a GLOBAL server + link servers (parallel, first success wins). Proven by an outage drill.
+- **Stateful filters see both directions**: a `DOCKER-USER` drop on `! -s X` also drops the replies — match `--ctorigsrc`.
+  promtool test samples must be < 5 min apart (a series goes stale after 5 min; sparse data never stays true).
 
 ## 6. Apps (not ours)
 Capricorn — GitLab `production/capricorn`, GitHub `fiberoptix/capricorn`, QA `http://192.168.1.180:5001` (auto-deploy on

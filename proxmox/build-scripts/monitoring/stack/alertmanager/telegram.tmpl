@@ -1,0 +1,13 @@
+{{/* Phase 23 — readable Telegram messages (parse_mode HTML: every free-text value is escaped). Times = host TZ (EST). */}}
+{{ define "telegram.esc" }}{{ . | reReplaceAll "&" "&amp;" | reReplaceAll "<" "&lt;" | reReplaceAll ">" "&gt;" }}{{ end }}
+
+{{ define "telegram.lab" -}}
+{{ range .Alerts -}}
+{{ if eq .Status "firing" }}{{ if eq .Labels.severity "critical" }}🔴{{ else if eq .Labels.severity "notice" }}ℹ️{{ else }}🟠{{ end }}{{ else }}✅{{ end }} <b>{{ .Labels.alertname }}</b>{{ with .Labels.instance }} · {{ template "telegram.esc" . }}{{ end }}
+{{ with .Annotations.summary }}{{ template "telegram.esc" . }}
+{{ end -}}
+{{ if eq .Status "firing" }}since {{ .StartsAt.Local.Format "Mon Jan 2 15:04" }}{{ else }}resolved {{ .EndsAt.Local.Format "Mon Jan 2 15:04" }}{{ end }}
+
+{{ end -}}
+🔎 <a href="https://grafana.gothamtechnologies.com/d/lab-alerts/">Alerts dashboard</a>{{ if eq .Status "firing" }} · 🔕 <a href="{{ .ExternalURL }}/#/silences/new?filter={{ printf "{alertname=\"%s\"}" .CommonLabels.alertname | urlquery }}">Silence</a>{{ end }}
+{{- end }}

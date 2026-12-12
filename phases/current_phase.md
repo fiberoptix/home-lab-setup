@@ -1,6 +1,6 @@
 # Current Phase
 
-**Updated:** December 11, 2026 - 5:50 PM EST
+**Updated:** December 11, 2026 - 11:58 PM EST
 
 📐 **Shape, and how to keep it:** `▶️ RESUME HERE` is the **first block** as of Aug 24 — it had been
 at line 389 under six stale session blocks, so the one thing you must read first was the one you had
@@ -35,11 +35,15 @@ terminal file. Run every step on **control-1** (`ssh agamache@192.168.1.201`) �
   30 G disk: grow it (`qm resize` + growpart) if SonarQube's own data ever grows (it is ~370 MB).
 - **Retention BUILT Dec 11** (`MEMORY.md` §3 RETENTION): ~**62 GB** reclaimed (52.7 first prune + 5.0 `.183` by hand + 4.4 GitLab's old bundled Prometheus). Docker `log-opts` take effect at
   the next `refresh` reboot (`.195`: at its next dockerd restart). First registry GC Sun Jan 3 05:00 — check it ran.
-- **Phase 22 monitoring BUILT Dec 11 (`.188`)** — start at `http://192.168.1.188/` (portal; `monitor.gothamtechnologies.com` needs
-  DNS that does not filter private IPs — `MEMORY.md` §4). Alerts route to `null` (enable = Andrew's call). Open: F1 Traefik non-restart
-  root cause + pin `traefik:latest` (= 3.6.7) + a service check in `refresh.sh`; dead-man switch; logs from `.150`/`.187`; rotate the
-  runner `glrt-` token printed in the Dec 11 transcript. +24 h measurement lands Dec 12 17:01 (`/opt/monitoring/measurements.log`) →
-  copy into `phase22` (D5-style). All in `phase22` → BUILD RESULTS.
+- **Phase 22 monitoring BUILT Dec 11 (`.188`)** — portal `http://monitor.gothamtechnologies.com`. Alerts LIVE since Phase 23. Open:
+  F1 Traefik non-restart root cause + pin `traefik:latest` (= 3.6.7); rotate the runner `glrt-` token printed Dec 11 (optional);
+  +24 h measurement lands Dec 12 17:01 (`/opt/monitoring/measurements.log`) → copy into `phase22` (D5-style).
+- **Phase 23 BUILT Dec 11** (`phase23`; new service → **`SERVICE_CONNECTOR`** + `tools/lab_audit.py`, GAPS none at 23:30):
+  alerting ON (Telegram + email + healthchecks.io), lab edge **vm-edge-1 `.190`** (CoreDNS + Traefik sites, `edge/sites.txt` →
+  `edge/deploy.sh`), Keycloak SSO **`.189`** (Grafana, OSD, PVE, GitLab, Rancher, SonarQube, Portainer), Portainer on `.180`,
+  backups for 189/190, `refresh.sh` += 188–190, BackupStale + PveHostRebooted alerts. **Open for Andrew:** healthchecks.io →
+  Telegram integration; HC period/grace 5 min; TOTP on `andrew`; LastPass: Keycloak `admin`/`andrew`, Portainer `admin`;
+  try the noVNC console via `https://pve.gothamtechnologies.com`.
 - **Node patching drill — window OPENED Nov 27, closes ~Dec 27** (60–90 days from the Sep 28 freeze); step 0 is `sudo apt update`.
 - **Phase 21 (Matomo on `.184`) — LIVE; three checks left** (`phase21` → status): Capricorn shows >1 action after switching
   modules; a visit survives an ad blocker; from a phone on cellular `https://<WAN IP>:8443` TIMES OUT. Home IP is excluded —
@@ -59,7 +63,7 @@ step 5 now blocks known secret values. 🔓 The Aug 18 Swarm GitHub hold is lift
 📌 **Where the rest is:** `phases/INDEX.md` (area → file). Cluster build record, Stage 1–2 results, the four corrections that
 mislead, `c01`/`c02`/`c03` rules and the etcd/backup finding are all in `phase18`.
 
-## 📘 SESSION Dec 11, 2026 — Phase 22 monitoring: audit → plan → built (Prometheus/Grafana/Alertmanager + OpenSearch logs)
+## 📘 SESSION Dec 11, 2026 — Phase 22 monitoring built + Phase 23 (alerting on, lab DNS/edge, Keycloak SSO, Portainer)
 
 🙋 *"Let's start phase22_prom-graf_monitoring … standard and best-practices monitoring and alerting … community dashboards …
 integrate email and text alerts but don't enable."* **Not a Phase 18 session** — RESUME HERE's Phase 18 next step is unchanged.
@@ -79,6 +83,11 @@ integrate email and text alerts but don't enable."* **Not a Phase 18 session** �
    Rancher at Andrew's choice (`phase22` → Logins; old ones 401). One **STOP** mid-change — the interrupted command was empty, nothing ran.
 6. **Retention audit + build (18:00–18:30, Andrew: "90 days of logs, 30 days of images")** → `phase22` § RETENTION; `.183` resolved.
 7. **12 OpenSearch log dashboards** (18:35–19:00) + PVE host logs (native Fluent Bit, held) + GitLab app logs + level detection → `phase22` § OPENSEARCH DASHBOARDS.
+8. **Phase 23** (19:15–23:58, "$100 of tokens until midnight") → everything in `phase23` (sections A, B, B REVISED, C, lab sites,
+   vm-edge-1, review gaps, Portainer, audit + SERVICE_CONNECTOR, Telegram). Course corrections Andrew drove, each now a rule in
+   `MEMORY.md`: dns2 on the paused `.195` (removed); `*.lab` names (replaced by plain names + edge proxy); DNS on the monitoring VM
+   and the proxy on the SSO VM (moved to vm-edge-1); new VMs missing from `refresh.sh` and backups (fixed + checklist).
+   Commits `7776341` → `d8827b8` → `1f8add1` → `edd2a0b` → `863c48b` → `8e2dc9e` (+ this pass), both remotes, GitLab first.
 
 ### 🚨 Found (beyond F1–F3) — full list F8–F16 in `phase22`
 - **F16 router DNS drops public→private-IP answers** (`MEMORY.md` §4). F13 OpenSearch demo users with public passwords (deleted,
@@ -87,9 +96,8 @@ integrate email and text alerts but don't enable."* **Not a Phase 18 session** �
 - ⭐ F1 generalises: **rebooted ≠ healthy** (`MEMORY.md` §5); F11 bind mounts pin inodes (`MEMORY.md` §5).
 
 ### 🔲 Open — for Andrew
-- `.183` disk (RESUME HERE, top). Enable alerting (Gmail app pw + Telegram bot → secret files, swap routes block). Dead-man switch.
-- F1 root cause / pin Traefik / `refresh.sh` service check. Logs from `.150` (would add a third-party apt repo to the hypervisor) and `.187`.
-- Router: allowlist `gothamtechnologies.com` from DNS-rebind protection (or Mac DNS 1.1.1.1) so `monitor.`/`rancher.` resolve on Wi-Fi.
+- F1 root cause / pin Traefik (`refresh.sh` service check ✅, `.150` logs ✅, `.187` = no k8s logs by decision, alerting ✅, dead-man ✅).
+- Phase 23 open items for Andrew → RESUME HERE (Phase 23 bullet). Router DNS problem solved by the lab DNS `.190` (F16/F18).
 
 ## 📦 DEMOTION LOG — Aug 24 + Sep 16, 2026 (ONE block, on purpose — append a ROW, never a block)
 
@@ -153,6 +161,7 @@ artefact per unit of work, the artefacts become the backlog.** One log, appended
 | **Dec 11, 2026 pass 18 ↓** | | | |
 | `📘 SESSION Nov 27, 2026` (handoff: Dionysus on `.184`, Traefik access log, Phase 21 Matomo) | 47 | `phase21` (verbatim) | Replaced by the Dec 11 (Phase 22) handoff. Nothing promoted — `websecure` pinning + `upgrade.sh` already `MEMORY.md` §3, PVE-memory-% example §5; the 3 Matomo checks + rollback delete carried in RESUME; compose git path, dynamic WAN IP, excluded-IP gotcha already in `phase21`. ⭐ Phase 22's audit then found Traefik itself had been DOWN 67 h (Dec 8–11) — the Nov 27 'three sites 200' was true when written and false 11 days later: a status line has an expiry |
 | **Dec 11, 2026 pass 18b (same session)** | — | — | NO demotion: the only handoff is THIS session's, so it was extended in place (item 6, retention) — the pass-17b rule. Audit of the session's own claims found one that was FALSE within the hour: RESUME HERE said `.183` 'fills within ~24 h'; a range query showed one 177 MB step (our own Fluent Bit pull) on a flat line. ⭐ A trend alert on a step is a false trend; corrected in RESUME + `phase22` § RETENTION |
+| **Dec 11, 2026 pass 18c (same session, 23:58)** | — | — | NO demotion (same-session handoff extended: item 8 = Phase 23, record in `phase23`). Audit found 5 stale `MEMORY.md` facts from tonight's own work — "alerts route to `null`", onboot list without 189/190, hosts table without `.189`/`.190`/Portainer, the router-DNS note pre-dating the lab DNS, missing on-host secret paths — fixed; 3 cross-phase lessons promoted to §5 (resolver list ≠ priority, stateful filters see replies, promtool staleness). ⭐ A phase that changes the architecture five times in one night leaves its OWN earlier memory lines wrong: `rg` them at the end |
 
 ⭐ **A THIRD FINDING, and it is a repeat this log had already warned about.** Pass 9 rebuilt an
 automated coverage checker, validated it with a positive control (100% on a file searched against

@@ -297,5 +297,32 @@ cluster and `.186` are rule-protected. Andrew chose **Portainer CE**, server on 
   an apostrophe inside the quoted unit text.
 - Checklist `reference/vm_standard.md` row 5b: every new Docker host → `AGENTS=()` in `portainer/deploy.sh`.
 
+## ✅ Portainer fully wired + full audit + SERVICE_CONNECTOR (Dec 11, ~11:15 PM–midnight)
+- Portainer: direct probe `portainer-ui` (probe_http_insecure) + `edge-portainer`; Grafana Platform dashboard (renamed
+  "Platform — SSO, DNS, edge, Portainer") gains a Portainer row (UI, server, agents running via cAdvisor = 7, memory);
+  OSD dashboard #14 "Portainer (server .180 + agents)"; portal card. Portainer CE has no /metrics (404).
+- **`tools/lab_audit.py`** (read-only): running VMs vs node/cadvisor/fluentbit targets, refresh.sh, vzdump jobs (vm-ephemeral =
+  rebuildable by Phase 19 design), Portainer environments, every container seen by cAdvisor, logs since Fluent Bit start reaching
+  OpenSearch, every site with probe + portal card, failing probes, firing alerts; KNOWN = recorded decisions with reasons.
+  **Result Dec 11: GAPS none, DECIDE none** (19 VMs, ~70 containers, 37 probes). "No logs in 24 h" flags were quiet containers
+  or lines written before the shipper started (Fluent Bit ships new lines only).
+- **`SERVICE_CONNECTOR`** (repo root action file): hard stops → intake → 15 steps (host, DNS, edge name, SSO, Prometheus,
+  Grafana, OpenSearch, splash, Portainer/Rancher, patching, backups, health, secrets, docs, prove) → report table → removal list.
+  `reference/vm_standard.md` § 0 now points to it; MEMORY.md rule + INDEX row.
+
+## ✅ Telegram alerting improved (Dec 11, ~11:45 PM)
+Already wired since Part A: 13 critical rules → Telegram + email (PROD endpoints/containers, DnsDown, TLS < 3 d, HostDown,
+disk < 5 %, CPU 95 °C, PVE guest down, ZFS, NVMe, NAS full); 31 warnings → email. Added (Andrew chose 1, 2, 3, 5):
+- **Readable messages** `stack/alertmanager/telegram.tmpl` (🔴 critical / 🟠 warning / ℹ️ notice / ✅ resolved, alert + host,
+  summary HTML-escaped, since/resolved time in EST via `/etc/localtime` mount, links: Grafana Alerts dashboard + one-click
+  silence). Alertmanager `--web.external-url=https://alerts.gothamtechnologies.com/`.
+- **BackupStale** (critical, newest backup > 36 h, `for 30m`) + BackupMetricsStale (warning) — `pve-host/backup-textfile.sh` +
+  timer (30 min) on .150 writes `lab_backup_last_success_timestamp_seconds{vmid,name,job,storage}` from `pvesm list` of every
+  enabled job (also in `install-pve-host-exporters.sh` § 2b). First values: 181/183/185 = 21 h, 189/190 = 1 h.
+- **PveHostRebooted** (severity notice) → route → receiver `telegram-notice` (Telegram only, no resolved).
+- Rules `37-backups-notices.yml` + 2 promtool cases (sparse 30-min test samples never stay true — series go stale after 5 min).
+- Live test: synthetic critical + notice → `alertmanager_notifications_total{integration="telegram"}` 2, failed 0.
+- 🙋 Andrew: connect healthchecks.io → Telegram (Integrations → Telegram) so the dead-man alert also reaches the channel.
+
 ## Things I Know (Andrew)
 *(for Andrew to add)*

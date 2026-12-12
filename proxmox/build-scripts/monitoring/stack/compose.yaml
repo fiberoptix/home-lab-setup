@@ -39,11 +39,12 @@ services:
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
-      - --web.external-url=http://192.168.1.188:9093/
+      - --web.external-url=https://alerts.gothamtechnologies.com/   # links in notifications (edge proxy)
     ports: ["9093:9093"]
     volumes:
       - ./alertmanager:/etc/alertmanager:ro
       - ./secrets/alertmanager:/etc/alertmanager-secrets:ro
+      - /etc/localtime:/etc/localtime:ro          # message times in the host TZ (EST)
       - alertmanager_data:/alertmanager
 
   grafana:

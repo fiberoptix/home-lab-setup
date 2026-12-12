@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh vzdump backup age metrics every 30 min (Phase 23)
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=30min
+
+[Install]
+WantedBy=timers.target

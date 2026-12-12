@@ -1,0 +1,7 @@
+[Unit]
+Description=Newest vzdump backup per VM -> node_exporter textfile (Phase 23)
+After=pve-cluster.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/backup-textfile.sh

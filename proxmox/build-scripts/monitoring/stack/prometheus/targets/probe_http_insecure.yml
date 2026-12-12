@@ -8,3 +8,6 @@
   labels: { name: pve-webui, role: infra, tier: host, host: pve }
 - targets: ["https://192.168.1.184:8443/"]
   labels: { name: matomo-ui-lan, role: prod, tier: critical, host: vm-www-1 }
+# Phase 23: Portainer server directly (self-signed :9443); edge-portainer (probe_http.yml) checks it through the proxy.
+- targets: ["https://192.168.1.180:9443/api/system/status"]
+  labels: { name: portainer-ui, role: infra, tier: critical, host: vm-docker-qa-1 }

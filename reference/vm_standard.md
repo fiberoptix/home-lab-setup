@@ -4,9 +4,12 @@ Topic reference (not tied to one phase). Loaded ON TOUCH via `phases/INDEX.md`. 
 
 ---
 
-## 0. New VM / new service checklist (Phases 22–23, Dec 11, 2026) — do every applicable line
-| # | When | Do | Script / file |
-|---|---|---|---|
+## 0. New VM / new service → run the `SERVICE_CONNECTOR` action file (repo root)
+Since Dec 11, 2026 the full checklist lives in ONE place: **`SERVICE_CONNECTOR`** — intake, hard stops, DNS / edge name, SSO,
+Prometheus, Grafana, OpenSearch, splash page, Portainer / Rancher, patching (`refresh.sh`), backups, health, secrets, docs,
+and proof with `tools/lab_audit.py` (GAPS none). It also has the reverse list for removing a service.
+
+---|---|---|---|
 | 1 | new VM | provision from template 9000 (copy a `1-provision-vm.sh`, own NODE line), then `host_setup.sh --no-nas --server` | `proxmox/build-scripts/*/1-provision-vm.sh` |
 | 2 | new VM | metrics + logs agents, then list the host in the target files | `www/ubuntu/setup_node_exporter.sh`, `setup_cadvisor.sh`, `setup_fluentbit.sh --role <role>`, `setup_retention.sh`; `monitoring/stack/prometheus/targets/{node,cadvisor,fluentbit}.yml` → `monitoring/2-deploy-stack.sh` |
 | 3 | new VM | lab DNS on the VM (`.190` + 8.8.8.8) and a machine name | `www/ubuntu/setup_lab_dns.sh`; `edge/dns/config/lab.hosts` → `edge/deploy.sh` |

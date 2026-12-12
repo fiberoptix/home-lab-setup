@@ -215,6 +215,10 @@ DASHES = [  # id, title, scope DQL, description, extra panels [(id, kind, w, h)]
       search("lab-s-kc-warn", "Keycloak warnings and errors", "container:keycloak and level:(warning or err or crit)", COLS),
       search("lab-s-coredns", "CoreDNS (lab DNS on vm-edge-1)", "container:coredns", COLS),
       search("lab-s-edge", "Edge proxy (Traefik on vm-edge-1)", "host:vm-edge-1 and container:traefik", COLS)]),
+    ("lab-logs-portainer", "Portainer (server .180 + agents)", "container:portainer*",
+     "Portainer server on vm-docker-qa-1 and its agents on .183 .188 .189 .190 and the Swarm (task names portainer-agent_agent.*).",
+     [(V_PIE_HOST, "v", 16, 11), (V_TBL_CTR, "v", 16, 11), (V_TBL_ERRBY, "v", 16, 11)],
+     [search("lab-s-portainer-warn", "Portainer warnings and errors", "container:portainer* and level:(warning or err or crit)", COLS)]),
 ]
 
 NAV = ("**Lab logs:** " + " · ".join(f"[{t.split(' (')[0]}](#/view/{i})" for i, t, *_ in DASHES)

@@ -1,0 +1,157 @@
+Wire a NEW service into the lab (or remove one). Run for EVERY new service, container stack, VM or web UI.
+Created Dec 11, 2026 (Phase 23). Andrew: "we will run it on all new services we create in the future."
+
+The goal: when this is done, the service is reachable by name, logs in with SSO where it can, is measured, alerted on,
+logged, visible on the splash page and in Portainer/Rancher, patched, backed up (or rebuildable by decision), and PROVEN so
+by tools/lab_audit.py. Every step ends DONE or SKIPPED WITH A REASON — never silently skipped.
+
+Check current date/time including TimeZone using terminal. Say which INDEX row's file you read (CURSOR_RULES rule).
+
+
+=== 0. HARD STOPS (check BEFORE touching anything) ===
+
+  ⛔ .186 frozen · .201-.205 CKA reset point (no agents, no config) · .184 PROD/DMZ: inbound-only, never contacts the LAN,
+     no Portainer agent, public names only through its own Traefik · never curl|bash · secrets never in git.
+  ⛔ Nothing at runtime may depend on .195 (VMware Desktop guest, paused routinely). .195 runs TOOLING only.
+  ⛔ Never add a lab name that Route53 already has (it would hide the public record) — edge/deploy.sh refuses.
+  ⛔ Never cap. / dionysus. / www. in the lab DNS (Matomo excludes Andrew by WAN IP).
+  ⛔ Ask before commit/push ("GitHub, GitLab, or both?", GitLab first via the scripts). Phase process: plan → approval → build.
+
+
+=== 1. INTAKE — answer these first and PUT THE ANSWERS IN YOUR MESSAGE ===
+
+  a. What is it?           container stack (compose) · Swarm service · Kubernetes workload · systemd service · new VM
+  b. Where does it run?    existing host (which) or a new VM (VMID / IP from reference/hosts_and_addressing.md)
+  c. Ports / web UI?       which port(s); is there a browser UI; HTTP or HTTPS (self-signed?)
+  d. Login support?        OIDC · SAML · none (then: oauth2-proxy in front, or LAN-only with its own login)
+  e. Does it keep data?    database / volumes / uploads → backup needed? or rebuildable from git/scripts?
+  f. Exposure?             LAN only (default) · public (only via .184 Traefik + Route53, separate path, Andrew decides)
+  g. Criticality?          role (prod / qa / ci / infra / lab / k8s) and tier (critical / ephemeral / external)
+                           — tier external never alerts; critical endpoints page as warning (prod = critical)
+  h. Metrics?              does it expose /metrics (Prometheus format)? health endpoint for a probe?
+  i. Image / version       pinned tag (never :latest), and how it gets updated
+
+
+=== 2. THE STEPS (each: DO, or SKIP + reason) ===
+
+  1. HOST (new VM only)
+     copy a 1-provision-vm.sh (own NODE line; storage: "can this project rebuild it from scratch? yes → vm-ephemeral,
+     no → vm-critical"), host_setup.sh --no-nas --server, onboot / startup order (reference/vm_standard.md autostart policy).
+     Lab DNS on the VM: www/ubuntu/setup_lab_dns.sh. Retention: www/ubuntu/setup_retention.sh --profile <standard|...>.
+
+  2. DNS
+     web UI            → step 3 (the site name IS the DNS entry)
+     machine name      → edge/dns/config/lab.hosts  (<ip>  <hostname>.gothamtechnologies.com)
+     public service    → Route53 + .184 Traefik (not this file's default path; Andrew decides)
+     Apply: proxmox/build-scripts/edge/deploy.sh   (validates, refuses Route53 clashes, deploys CoreDNS on .190, tests)
+
+  3. EDGE / HTTPS NAME (anything with a web UI)
+     one line in proxmox/build-scripts/edge/sites.txt:   <name>  http(s)://<ip>:<port>  [insecure]
+     → https://<name>.gothamtechnologies.com, wildcard Let's Encrypt cert, no port in the URL, many names per IP.
+     Apply: edge/deploy.sh (tests DNS → .190, HTTPS 2xx/3xx, issuer). If the app needs to know its public URL
+     (root_url / base URL / serverBaseURL), set it to the https name.
+
+  4. SSO (Keycloak realm "lab", https://sso.gothamtechnologies.com)
+     OIDC  → client in proxmox/build-scripts/sso/stack/realm/configure.sh:  client <id> <https base> <S256|none> <redirect...>
+     SAML  → copy the sonarqube block in configure.sh
+     none  → oauth2-proxy in front (ask Andrew) or record "own login only"
+     Apply: sso/3-configure-realm.sh (secret piped host-to-host with handoff(); never printed). Map groups:
+     lab-admins → admin, lab-viewers → read-only; no group → refused where the app supports it (CE editions without
+     group sync: promote andrew once, as GitLab/Portainer). ALWAYS keep a local admin (break-glass) and record it.
+     Prove: E2E login with curl following the real redirects (see phase23 C for the per-app recipes) + local admin works.
+
+  5. PROMETHEUS  (proxmox/build-scripts/monitoring/stack/prometheus/, apply: monitoring/2-deploy-stack.sh)
+     new host        → targets/node.yml, cadvisor.yml, fluentbit.yml (www/ubuntu/setup_node_exporter.sh,
+                       setup_cadvisor.sh, setup_fluentbit.sh --role <role> first)
+     app /metrics    → scrape job in prometheus.yml (labels instance / role / tier)
+     probe           → targets/probe_http.yml  edge-<name> through the edge (and a direct probe in
+                       probe_http_insecure.yml for self-signed backends); TCP-only services → probe_tcp.yml
+     alerts          → generic EndpointDown / TargetDown / HostDown cover most; add a rule ONLY with a promtool test
+                       (tests/rules_test.yml) — the deploy refuses to go live if a test fails.
+                       Routing = the severity label: critical → Telegram (GothamLabAlerts) + email, warning → email,
+                       notice → Telegram only (explicit route in alertmanager.yml). Page (critical) only when Andrew must act.
+
+  6. GRAFANA
+     generic dashboards fill in by themselves (Node Exporter Full, cAdvisor, Lab Overview endpoints table).
+     app metrics → pin a community dashboard in monitoring/fetch-dashboards.py (DROP / EXPR_SUB, check every panel live)
+     or add panels to lab/*.json (Platform dashboard = SSO, DNS, edge, Portainer).
+
+  7. OPENSEARCH (logs)
+     host ships already if Fluent Bit is on it (step 5). Structured events worth charting → field extraction in
+     www/ubuntu/setup_fluentbit.sh lab.lua (Keycloak kc_* is the example). Dashboard → one entry in DASHES in
+     monitoring/stack/opensearch/dashboards.py, then `sudo python3 /opt/monitoring/opensearch/dashboards.py` on .188.
+     Retention: ISM logs-90d applies automatically.
+
+  8. SPLASH PAGE — http://monitor.gothamtechnologies.com  (REQUIRED for every service with a web UI or a status worth seeing)
+     file: proxmox/build-scripts/monitoring/stack/portal/html/index.html; icon: icons/<name>.svg|png (the app's own favicon,
+     or its project logo) — both deployed by monitoring/2-deploy-stack.sh.
+     a. add a card: MAIN (monitoring / platform tools) or CONSOLES (apps, hosts):
+          { name:"<Name>", desc:"<what it is · host>", icon:"<name>.png", url:"https://<name>.gothamtechnologies.com/",
+            q:'probe_success{instance="edge-<name>"}' }        ← q must return 1 when healthy (the dot)
+     b. update other cards whose text mentions what changed (and never hard-code counts that will go stale).
+     c. deploy, then SEE it: load http://192.168.1.188/ in the browser (screenshot) — the card is shown and its dot is
+        GREEN; tell Andrew to hard-refresh (Ctrl+F5) if his open tab predates the deploy.
+     tools/lab_audit.py fails a site whose https URL has no card ("EDGE SITES ... portal=no").
+
+  9. RANCHER / PORTAINER
+     Kubernetes workload on k3s .187 → already in Rancher. Other clusters: NOT .186 / .201-.205.
+     new Docker host → AGENTS=() in proxmox/build-scripts/portainer/deploy.sh (agent + port-9001 guard), run it.
+     Swarm → already one environment. ⛔ never .184.
+
+ 10. PATCHING
+     new VM → VMS=() in proxmox/build-scripts/refresh.sh, then copy to /usr/local/bin/refresh.sh on .150 and md5-match;
+     or record "patched by hand" (KNOWN not_refreshed in tools/lab_audit.py) with the reason.
+     Containers are NOT updated by refresh.sh: pin the image tag and write down the update command (bump tag → deploy).
+
+ 11. BACKUPS
+     vm-critical VM that keeps data → `pvesh set /cluster/backup/critical-nightly --vmid <list incl. new>` and run one
+     vzdump at once to prove it. vm-ephemeral = rebuildable by design (Phase 19), no job. Anything else: record why
+     (KNOWN no_backup in tools/lab_audit.py). App-level dumps (DB) where a VM backup is not enough.
+
+ 12. HEALTH / DISK
+     restart: always (or unless-stopped), a healthcheck where the image has a way, json-file log rotation
+     (max-size 20-50m × 5), mount DIRECTORIES not files (phase22 F11), setup_retention.sh on new hosts.
+
+ 13. SECRETS / SECURITY
+     credentials only in PASSWORDS.md (machine-readable "- KEY: `value`" lines when a script reads them), on-host copies
+     0600 under /opt/<stack>/secrets, never printed, never in git; secret scan before commit. Firewall: who may reach the
+     ports (PVE firewall / DOCKER-USER guard); .184 rules only inbound. Remind Andrew to add new logins to LastPass.
+
+ 14. DOCS
+     phase file (what / why / proof), phases/INDEX.md row if it is a new area, MEMORY.md only if it is a RULE,
+     PASSWORDS.md, reference/vm_standard.md only if the pattern itself changed.
+
+ 15. PROVE
+     python3 tools/lab_audit.py   (or --host <name>)  → GAPS must be "none"; every DECIDE resolved or recorded in KNOWN.
+     Report the table below, then ask about commit/push.
+
+
+=== 3. REPORT (put this in your final message) ===
+
+  | Step | Result | Proof |
+  | DNS / site | https://<name>.gothamtechnologies.com | edge/deploy.sh test line |
+  | SSO | <client, group mapping> or SKIPPED (<reason>) | E2E login + local admin |
+  | Prometheus | targets / probe / rules | up = 1, probe_success = 1, promtool SUCCESS |
+  | Grafana | <dashboard / panels> or generic | queries return data |
+  | OpenSearch | logs flowing / dashboard | count > 0 for host/container |
+  | Splash | card | live dot green |
+  | Portainer / Rancher | environment | UP |
+  | Patching | refresh.sh / by hand (why) | md5 match |
+  | Backups | job / rebuildable / why | first vzdump OK |
+  | Secrets | PASSWORDS.md lines, LastPass reminder | secret scan clean |
+  | Audit | tools/lab_audit.py | GAPS none, DECIDE none |
+
+
+=== 4. REMOVING A SERVICE (the same list, backwards — leave nothing behind) ===
+
+  1. edge/sites.txt line and/or edge/dns/config/lab.hosts line → edge/deploy.sh (name disappears from DNS + proxy).
+  2. Keycloak client: remove from configure.sh AND delete it in the admin console (configure.sh never deletes);
+     remove the app-side secret file (handoff target).
+  3. Prometheus: targets / probes / jobs / rules + their promtool tests → 2-deploy-stack.sh.
+  4. Grafana panels / pinned dashboard; OpenSearch DASHES entry (+ delete the saved objects in OSD).
+  5. Splash card; Portainer environment (UI or API) and AGENTS=() entry (docker compose down on the host, disable
+     portainer-agent-guard); Rancher if applicable.
+  6. refresh.sh VMS (+ redeploy to .150, md5); vzdump job vmid list; KNOWN entries in tools/lab_audit.py.
+  7. VM itself (only with Andrew's OK): qm stop / destroy; known_hosts on .150; IP back to free in hosts_and_addressing.md.
+  8. PASSWORDS.md entry (mark retired, date) and tell Andrew to retire it in LastPass.
+  9. Docs; then tools/lab_audit.py → GAPS none (a dead probe or target shows up here).

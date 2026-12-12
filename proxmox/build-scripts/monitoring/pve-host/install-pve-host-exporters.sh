@@ -56,6 +56,21 @@ else
     systemctl is-active --quiet zpool-textfile.timer && ok "timer active" || need "enable timer"
 fi
 
+echo "== 2b. backup age textfile collector (Phase 23: alert BackupStale) =="
+install_file "$HERE/backup-textfile.sh"      /usr/local/bin/backup-textfile.sh           0755
+install_file "$HERE/backup-textfile.service" /etc/systemd/system/backup-textfile.service 0644
+install_file "$HERE/backup-textfile.timer"   /etc/systemd/system/backup-textfile.timer   0644
+if [ "$CHECK_ONLY" -eq 0 ]; then
+    systemctl daemon-reload
+    systemctl enable --now --quiet backup-textfile.timer
+    systemctl start backup-textfile.service
+    grep -q '^lab_backup_last_success_timestamp_seconds' /var/lib/node_exporter/textfile/vzdump.prom \
+        && ok "vzdump.prom: $(grep -c '^lab_backup_last_success' /var/lib/node_exporter/textfile/vzdump.prom) VM(s)" \
+        || die "vzdump.prom not written"
+else
+    systemctl is-active --quiet backup-textfile.timer && ok "timer active" || need "enable timer"
+fi
+
 echo "== 3. smartctl_exporter $SMART_VER =="
 HAVE=$([ -x "$SMART_BIN" ] && "$SMART_BIN" --version 2>&1 | grep -oE 'version [0-9.]+' | awk '{print $2}' || true)
 if [ "$HAVE" = "$SMART_VER" ]; then ok "binary $SMART_VER"; else

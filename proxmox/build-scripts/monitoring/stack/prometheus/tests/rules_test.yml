@@ -6,6 +6,7 @@ rule_files:
   - ../rules/30-endpoints.yml
   - ../rules/35-dns.yml
   - ../rules/36-sso.yml
+  - ../rules/37-backups-notices.yml
 
 evaluation_interval: 1m
 
@@ -50,6 +51,42 @@ tests:
             exp_annotations:
               summary: "12 failed SSO logins in 15 min"
               description: "Who / from where / why: OpenSearch Dashboards → 'SSO (Keycloak, .189) & DNS' → Failed logins. Keycloak admin → Events also lists them."
+
+  # Phase 23: a nightly job silently stops -> CRITICAL after 36 h + 30 min; a VM backed up all along -> nothing.
+  # (1-minute samples: a series is stale 5 min after its last sample, so sparse test data would never stay true.)
+  - interval: 1m
+    input_series:
+      - series: 'lab_backup_last_success_timestamp_seconds{instance="pve",vmid="189",name="vm-sso-1",job="critical-nightly",storage="nas-critical"}'
+        values: '0x2300'
+      - series: 'lab_backup_last_success_timestamp_seconds{instance="pve",vmid="190",name="vm-edge-1",job="critical-nightly",storage="nas-critical"}'
+        values: '0+60x2300'
+    alert_rule_test:
+      - eval_time: 36h
+        alertname: BackupStale
+        exp_alerts: []
+      - eval_time: 37h
+        alertname: BackupStale
+        exp_alerts:
+          - exp_labels: { severity: critical, instance: pve, vmid: "189", name: vm-sso-1, job: critical-nightly, storage: nas-critical }
+            exp_annotations:
+              summary: "No backup of vm-sso-1 (189) for 1d 13h 0m 0s — job critical-nightly → nas-critical"
+              description: "On .150: `grep -A12 critical-nightly /etc/pve/jobs.cfg`, the task log in the PVE UI (Datacenter → Backup / Tasks), `pvesm status --storage nas-critical`."
+
+  # Phase 23: Proxmox host reboot -> one "notice" (Telegram only).
+  - interval: 1m
+    input_series:
+      - series: 'node_boot_time_seconds{job="node",instance="pve",role="infra",tier="host"}'
+        values: '1000x5 2000x5'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: PveHostRebooted
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: PveHostRebooted
+        exp_alerts:
+          - exp_labels: { severity: notice, job: node, instance: pve, role: infra, tier: host }
+            exp_annotations:
+              summary: "Proxmox host (Z6) rebooted at 1970-01-01 00:33:20 +0000 UTC — VMs with onboot=1 start by order"
 
   # .195 (VMware Desktop guest, tier external) paused for an hour -> NO alert of any kind (Andrew, Dec 11 2026).
   - interval: 1m

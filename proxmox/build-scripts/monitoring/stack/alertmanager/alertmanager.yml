@@ -15,6 +15,9 @@ global:
   smtp_auth_password_file: /etc/alertmanager-secrets/smtp_password
   smtp_require_tls: true
 
+templates:
+  - /etc/alertmanager/*.tmpl          # telegram.tmpl: readable Telegram messages (Phase 23)
+
 route:
   receiver: "null"
   group_by: [alertname, instance]
@@ -27,6 +30,11 @@ route:
       group_wait: 0s
       group_interval: 1m
       repeat_interval: 1m
+    # Phase 23: Proxmox host reboot -> a Telegram heads-up only (no email, no "resolved")
+    - matchers: [ alertname = "PveHostRebooted" ]
+      receiver: telegram-notice
+      group_wait: 0s
+      repeat_interval: 24h
     - matchers: [ severity = "critical" ]
       receiver: email-and-telegram
       repeat_interval: 1h
@@ -62,6 +70,7 @@ receivers:
       - bot_token_file: /etc/alertmanager-secrets/telegram_bot_token
         chat_id_file: /etc/alertmanager-secrets/telegram_chat_id
         parse_mode: HTML
+        message: '{{ template "telegram.lab" . }}'
         send_resolved: true
 
   - name: email-and-telegram
@@ -72,4 +81,13 @@ receivers:
       - bot_token_file: /etc/alertmanager-secrets/telegram_bot_token
         chat_id_file: /etc/alertmanager-secrets/telegram_chat_id
         parse_mode: HTML
+        message: '{{ template "telegram.lab" . }}'
         send_resolved: true
+
+  - name: telegram-notice
+    telegram_configs:
+      - bot_token_file: /etc/alertmanager-secrets/telegram_bot_token
+        chat_id_file: /etc/alertmanager-secrets/telegram_chat_id
+        parse_mode: HTML
+        message: '{{ template "telegram.lab" . }}'
+        send_resolved: false

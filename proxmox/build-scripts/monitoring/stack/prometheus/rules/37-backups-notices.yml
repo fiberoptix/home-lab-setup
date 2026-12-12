@@ -1,0 +1,28 @@
+# Phase 23 — backups that silently stop, and a heads-up when the Proxmox host reboots.
+# lab_backup_* comes from pve-host/backup-textfile.sh (PVE textfile collector, every 30 min).
+groups:
+  - name: backups
+    rules:
+      # Nightly jobs run 02:00 / 02:30 — 36 h means a whole night was missed (failed job, NAS down, job disabled).
+      - alert: BackupStale
+        expr: time() - lab_backup_last_success_timestamp_seconds > 36 * 3600
+        for: 30m
+        labels: { severity: critical }
+        annotations:
+          summary: "No backup of {{ $labels.name }} ({{ $labels.vmid }}) for {{ $value | humanizeDuration }} — job {{ $labels.job }} → {{ $labels.storage }}"
+          description: "On .150: `grep -A12 {{ $labels.job }} /etc/pve/jobs.cfg`, the task log in the PVE UI (Datacenter → Backup / Tasks), `pvesm status --storage {{ $labels.storage }}`."
+      - alert: BackupMetricsStale
+        expr: time() - lab_backup_textfile_last_run_timestamp_seconds > 2 * 3600
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "backup-textfile.sh on the PVE host has not run for {{ $value | humanizeDuration }} — BackupStale is blind"
+
+  - name: notices
+    rules:
+      # node_boot_time_seconds changes only on a reboot. Routed to Telegram only (alertmanager.yml), no "resolved".
+      - alert: PveHostRebooted
+        expr: changes(node_boot_time_seconds{instance="pve"}[30m]) > 0
+        labels: { severity: notice }
+        annotations:
+          summary: "Proxmox host (Z6) rebooted at {{ with query \"node_boot_time_seconds{instance='pve'}\" }}{{ . | first | value | humanizeTimestamp }}{{ end }} — VMs with onboot=1 start by order"
