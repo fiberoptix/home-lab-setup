@@ -1,4 +1,4 @@
-# Phase 23 B — lab DNS (CoreDNS), identical on .188 (Z6) and .195 (Z8). The router hands out .188, .195, 8.8.8.8.
+# Phase 23 B — lab DNS (CoreDNS) on vm-monitoring-1 (.188). Clients: .188 first, 8.8.8.8 fallback (setup_lab_dns.sh).
 # Answers ONLY the names in lab.hosts; everything else is forwarded (fallthrough) — this server is NOT authoritative for
 # gothamtechnologies.com, so no public record can be black-holed by a missing line here.
 .:53 {

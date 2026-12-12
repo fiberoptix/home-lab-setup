@@ -150,7 +150,7 @@ scrape_configs:
       - files: ["/etc/prometheus/targets/probe_tcp.yml"]
     relabel_configs: *probe_relabel
 
-  # ── lab DNS (Phase 23 B): CoreDNS on .188 + .195 ─────────────
+  # ── lab DNS (Phase 23 B): CoreDNS on .188 ─────────────────────
   - job_name: probe_dns_lab
     metrics_path: /probe
     params: { module: [dns_lab] }
@@ -166,6 +166,4 @@ scrape_configs:
   - job_name: coredns
     static_configs:
       - targets: ["192.168.1.188:9153"]
-        labels: { instance: dns1, role: dns, tier: critical }
-      - targets: ["192.168.1.195:9153"]
-        labels: { instance: dns2, role: dns, tier: critical }
+        labels: { instance: dns, role: dns, tier: critical }

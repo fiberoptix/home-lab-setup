@@ -2,7 +2,7 @@ groups:
   - name: meta
     rules:
       # Always firing. Its ABSENCE is the signal: route it to a dead-man service OFF the Z6
-      # (healthchecks.io or a checker on .195) once alerting is enabled — the monitor runs on
+      # (healthchecks.io — not .195, which is paused routinely) once alerting is enabled — the monitor runs on
       # the host it watches, so if .150 dies nothing else can say so.
       - alert: Watchdog
         expr: vector(1)

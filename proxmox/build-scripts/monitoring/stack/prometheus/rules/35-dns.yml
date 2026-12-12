@@ -1,28 +1,20 @@
-# Phase 23 B — the house resolvers. Router DHCP hands out .188, .195, 8.8.8.8: one CoreDNS down costs nothing
-# (clients use the other), both down costs only the lab names (8.8.8.8 still resolves the internet).
+# Phase 23 B — the lab resolver. Every lab server (and Andrew's devices) use .188 first and 8.8.8.8 as fallback, so a
+# dead CoreDNS costs the lab names (*.lab, the F16 names) and ~1 s per first lookup — not the internet.
+# If the whole of .188 is down this rule cannot fire: the healthchecks.io dead-man (Watchdog) covers that case.
 # probe_success{role="dns"} comes from probe_dns_lab (lab name, right IP) and probe_dns_public (forwarding works).
 groups:
   - name: dns
     rules:
-      - alert: DnsServerDown
-        expr: |
-          min by (instance, host) (probe_success{role="dns"}) == 0
-            and on() count(min by (instance) (probe_success{role="dns"}) == 1) > 0
-        for: 2m
-        labels: { severity: warning }
-        annotations:
-          summary: "DNS {{ $labels.instance }} ({{ $labels.host }}) not answering — the house is on the other server"
-          description: "Check `docker ps -a --filter name=coredns` on the host, then `dig @<ip> monitor.gothamtechnologies.com`. Redeploy: proxmox/build-scripts/monitoring/5-deploy-dns.sh"
-      - alert: DnsAllLocalDown
-        expr: max(min by (instance) (probe_success{role="dns"})) == 0
+      - alert: DnsDown
+        expr: min by (instance, host) (probe_success{role="dns"}) == 0
         for: 2m
         labels: { severity: critical }
         annotations:
-          summary: "BOTH lab DNS servers failing — lab names (monitor., gitlab., *.lab.) unresolvable; internet still works via 8.8.8.8"
-          description: "Devices fall back to 8.8.8.8 after a 1-5 s timeout on every new lookup. Check coredns on .188 and .195; redeploy with 5-deploy-dns.sh"
+          summary: "Lab DNS (CoreDNS on {{ $labels.host }}) failing — lab names unresolvable; servers are on 8.8.8.8"
+          description: "On .188: `sudo docker ps -a --filter name=coredns`, `dig @192.168.1.188 pve.lab.gothamtechnologies.com`. Redeploy: proxmox/build-scripts/monitoring/5-deploy-dns.sh"
       - alert: DnsSlow
         expr: avg_over_time(probe_duration_seconds{role="dns"}[5m]) > 0.3
         for: 10m
         labels: { severity: warning }
         annotations:
-          summary: "DNS {{ $labels.instance }} ({{ $labels.job }}) averaging {{ $value | humanizeDuration }} per lookup"
+          summary: "Lab DNS ({{ $labels.job }}) averaging {{ $value | humanizeDuration }} per lookup"

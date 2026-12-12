@@ -65,7 +65,7 @@
       url:`http://${H}:3000/`, q:'up{job="grafana"}' },
     { name:"Logs", desc:"Search every host's logs in Grafana", icon:"opensearch.svg",
       url:`http://${H}:3000/d/lab-logs/`, q:'probe_success{instance="opensearch-api"}' },
-    { name:"OpenSearch Dashboards", desc:"12 log dashboards: hosts, PVE, Swarm, apps, PROD edge", icon:"opensearch.svg",
+    { name:"OpenSearch Dashboards", desc:"13 log dashboards: hosts, PVE, Swarm, apps, PROD edge, SSO logins", icon:"opensearch.svg",
       url:`http://${H}:5601/app/dashboards#/view/lab-logs-overview`, q:'probe_success{instance="opensearch-dashboards"}' },
     { name:"Prometheus", desc:"Targets · rules · ad-hoc queries", icon:"prometheus.svg",
       url:`http://${H}:9091/targets`, q:'up{job="prometheus"}' },
@@ -75,11 +75,17 @@
       url:"https://rancher.gothamtechnologies.com/", q:'probe_success{instance="rancher-ui"}' },
     { name:"Single sign-on", desc:"Keycloak — your account, sessions, password (vm-sso-1 .189)", icon:"keycloak.svg",
       url:"https://sso.gothamtechnologies.com/realms/lab/account", q:'probe_success{instance="sso-keycloak"}' },
+    { name:"SSO & DNS dashboard", desc:"Logins, failed logins, Keycloak + lab DNS health", icon:"grafana.svg",
+      url:`http://${H}:3000/d/lab-sso-dns/`, q:'min(probe_success{instance="sso-keycloak"}) * min(probe_success{role="dns"})' },
+    { name:"Lab DNS", desc:"CoreDNS on .188: lab names; every server falls back to 8.8.8.8", icon:"coredns.svg",
+      url:`http://${H}:3000/d/lab-coredns/`, q:'probe_success{role="dns"}' },
   ];
   const CONSOLES = [
     { name:"Proxmox VE", desc:"HP Z6 host", icon:"proxmox.png", url:"https://192.168.1.150:8006/", q:'probe_success{instance="pve-webui"}' },
     { name:"GitLab", desc:".181", icon:"gitlab.png", url:"http://gitlab.gothamtechnologies.com/", q:'probe_success{instance="gitlab-web"}' },
     { name:"SonarQube", desc:".183", icon:"sonarqube.png", url:"http://192.168.1.183:9000/", q:'probe_success{instance="sonarqube-web"}' },
+    { name:"Keycloak admin", desc:"Users · groups · passwords (.189)", icon:"keycloak.svg",
+      url:"https://sso.gothamtechnologies.com/admin/master/console/#/lab", q:'probe_success{instance="sso-keycloak"}' },
     { name:"Matomo", desc:"Visitor analytics (.184)", icon:"matomo.png", url:"https://192.168.1.184:8443/", q:'probe_success{instance="matomo-ui-lan"}' },
   ];
   function render(list, el) {
@@ -109,7 +115,7 @@
     }
     try {
       const [down, firing] = await Promise.all([
-        q('count(up == 0) or vector(0)'),
+        q('count(up{tier!="external"} == 0) or vector(0)'),   // external = .195, paused routinely
         q('count(ALERTS{alertstate="firing", alertname!="Watchdog"}) or vector(0)')]);
       const d = +down[0].value[1], f = +firing[0].value[1];
       document.getElementById("summary").innerHTML =

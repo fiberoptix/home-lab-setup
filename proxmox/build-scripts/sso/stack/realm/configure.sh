@@ -19,6 +19,11 @@ kc update realms/$R -s displayName="Gotham Lab" -s sslRequired=external -s brute
   -s ssoSessionIdleTimeout=28800 -s ssoSessionMaxLifespan=86400 \
   -s ssoSessionIdleTimeoutRememberMe=604800 -s ssoSessionMaxLifespanRememberMe=2592000
 say ok "realm settings (brute-force protection, 8 h idle / 24 h max, remember-me 7 d / 30 d)"
+# login events: kept 30 days in Keycloak (admin UI -> Events), logged by jboss-logging (-> Fluent Bit -> OpenSearch),
+# counted in keycloak_user_events_total (Prometheus)
+kc update realms/$R -s eventsEnabled=true -s eventsExpiration=2592000 -s 'eventsListeners=["jboss-logging"]' \
+  -s adminEventsEnabled=true -s adminEventsDetailsEnabled=false
+say ok "events: user + admin events stored 30 d, jboss-logging listener"
 
 # ── "groups" claim for every client ──────────────────────────────
 sid() { csv client-scopes -r $R --fields id,name | awk -F, '$2=="groups"{print $1}'; }

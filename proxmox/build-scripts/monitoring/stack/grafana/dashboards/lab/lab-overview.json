@@ -43,11 +43,11 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count(up == 0) or vector(0)",
+          "expr": "count(up{tier!=\"external\"} == 0) or vector(0)",
           "instant": true
         }
       ],
-      "description": "Scrape targets not answering (hosts, exporters, probes' exporter).",
+      "description": "Excludes tier=external (.195, a VMware Desktop guest that is paused routinely)",
       "fieldConfig": {
         "defaults": {
           "unit": "none",
@@ -938,7 +938,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (router, code) (rate(traefik_router_requests_total[5m]))",
+          "expr": "sum by (router, code) (rate(traefik_router_requests_total{instance=\"vm-www-1\"}[5m]))",
           "legendFormat": "{{router}} {{code}}"
         }
       ],

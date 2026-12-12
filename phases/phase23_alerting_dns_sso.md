@@ -166,5 +166,49 @@ dir rule — browsers need the per-device DNS from § B to reach the login page.
 **Not done / later:** per-device DNS on Andrew's Macs/iPhone (§ B — needed for the browser to reach `sso.`); MFA (OTP) for andrew;
 Jenkins (.185) not in scope.
 
+## ⚠️ B REVISED (Dec 11, ~9:30–9:50 PM) — nothing may depend on `.195`
+🙋 Andrew: *".195 is an Ubuntu VM on VMware Desktop and I often pause it … make .188 the primary and 8.8.8.8 the fallback on
+all servers and services … nothing should rely on .195 — this is a big oversight."* Correct: dns2 on `.195` was a mistake (and its
+paused state would also have emailed DnsServerDown / TargetDown warnings every time).
+- **dns2 removed** (container, image, probe target, `coredns` job target, `dns2.lab` name). `5-deploy-dns.sh` deploys `.188` only.
+  Rules: `DnsServerDown` + `DnsAllLocalDown` → one **`DnsDown`** (critical); if the whole of `.188` is down, the healthchecks.io
+  dead-man covers it. promtool cases rewritten.
+- **`.195` never alerts** (`tier: external`): excluded from HostDown, TargetDown, EndpointDown, the portal "targets down" summary
+  and the Lab Overview "Targets down" stat; still scraped and on the dashboards. promtool case: paused 60 min → no alert.
+- **All lab servers resolve via `.188` with 8.8.8.8 alongside** — `www/ubuntu/setup_lab_dns.sh` (idempotent, `--check`,
+  `--remove`): ONE systemd-resolved drop-in `/etc/systemd/resolved.conf.d/lab-dns.conf` → `DNS=192.168.1.188` as the **global**
+  server; each link keeps its 8.8.8.8 (netplan / NetworkManager untouched). resolved queries both and takes the first SUCCESSFUL
+  answer → lab names from `.188`, public names from whichever is first. **Why not a server list (`.188, 8.8.8.8`)**: tried on
+  `.180` first — resolved stays on whichever server answered last, so it sat on 8.8.8.8 and `pve.lab` failed; after any `.188`
+  outage every host would stay on 8.8.8.8 until a reboot. **Outage drill on `.180`** (CoreDNS stopped): public names 19–22 ms,
+  `pve.lab` fails (expected), CoreDNS back → `pve.lab` 4 ms at once.
+  Applied: `.180 .181 .182 .183 .185 .187 .188 .189 .191 .192 .193` (all `pve.lab` → .150). **Not**: `.184` (DMZ, cannot reach the
+  LAN), `.186` (frozen), `.201–.205` (CKA reset point), `.195` (workstation). Docker: new containers get
+  `nameserver 192.168.1.188 / 8.8.8.8`; running ones keep theirs until recreated. k3s CoreDNS on .187 picks it up on its next restart.
+- **PVE `.150`**: `/etc/resolv.conf` → `nameserver 192.168.1.188`, `nameserver 8.8.8.8`, `options timeout:1 attempts:2` (was the
+  router `192.168.1.1`, the F16 culprit; backup `/etc/resolv.conf.bak-p23-*`). glibc = strict order, so a down `.188` (e.g. at boot
+  before VM 188 starts) costs ~1 s per lookup. ⚠️ The PVE GUI DNS panel rewrites the file WITHOUT the `options` line. The
+  `/etc/hosts` sso line stays (no DNS dependency for the OpenID realm).
+- **Andrew's devices**: manual DNS `192.168.1.188`, `8.8.8.8` (no `.195`).
+- Remaining `.195` references are build-time only (script server `http://192.168.1.195/ubuntu`, which has the offline
+  `ubuntu_local` / `fedora_local` kits) and `.195`'s own monitoring targets.
+
+## ✅ SSO + DNS monitoring (Dec 11, ~9:50–10:05 PM)
+- **Keycloak events**: realm `lab` stores user + admin events 30 d (admin UI → Events); `jboss-logging` listener at INFO
+  (`KC_SPI_EVENTS_LISTENER__JBOSS_LOGGING__SUCCESS_LEVEL`) → Fluent Bit → OpenSearch; `KC_EVENT_METRICS_USER_ENABLED` →
+  `keycloak_user_events_total{event,error,realm}` in Prometheus. Client IPs are real (Traefik X-Forwarded-For).
+- **Fluent Bit `lab.lua`**: Keycloak `[org.keycloak.events]` lines → `kc_event kc_user kc_client kc_ip kc_error kc_realm`
+  (deployed on .189; other hosts pick it up on their next `setup_fluentbit.sh` run — harmless there).
+- **OpenSearch Dashboards #13 "SSO (Keycloak, .189) & DNS"**: logins / failed logins, events over time, by user / app,
+  failures by user / IP / reason, containers, login-event search, Keycloak warnings, CoreDNS.
+- **Grafana `lab/sso-dns.json` "SSO & DNS"** (24 panels, every query checked live): SSO page up, cert days, logins / failures 24 h,
+  heap, login events, Traefik status + p50/p95, Keycloak outcomes, DB pool, JVM, container memory; DNS up, qps, cache hit, hosts
+  entries, SERVFAIL, probe time, by type / rcode, upstream p95. (Official Keycloak dashboards 23338/23339 need k8s labels — not used.)
+- **Rule `36-sso.yml` `SsoLoginFailures`** (>10 failed in 15 min, warning) + promtool case. SSO page down = EndpointDown (warning).
+- Lab Overview: "PROD requests (Traefik .184)" pinned to `instance="vm-www-1"` (it had started summing .189).
+- **Portal**: + "SSO & DNS dashboard", "Lab DNS" (CoreDNS icon), "Keycloak admin" console card; OSD card says 13 dashboards.
+- **Break-glass re-verified** (login endpoints, passwords from PASSWORDS.md): Grafana 200 · OSD 200 · PVE root@pam 200 · GitLab
+  root (git over HTTP) OK · Rancher 201 · SonarQube 200 · Keycloak master admin 200.
+
 ## Things I Know (Andrew)
 *(for Andrew to add)*

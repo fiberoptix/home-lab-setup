@@ -1,5 +1,5 @@
 # Phase 23 B — names CoreDNS answers itself. Baked into the image: edit here, then run 5-deploy-dns.sh
-# (rebuilds and recreates one server at a time; the other keeps answering).
+# (rebuild + recreate, ~1 s; clients fall back to 8.8.8.8 meanwhile).
 # Everything NOT listed is forwarded to 8.8.8.8 / 1.1.1.1.
 #
 # ⛔ Do NOT add cap. / dionysus. / www.gothamtechnologies.com: answered privately they would send home devices straight
@@ -24,12 +24,12 @@
 192.168.1.186  k3s-redpanda.lab.gothamtechnologies.com vm-k8-redpanda-1.lab.gothamtechnologies.com
 192.168.1.187  rancher.lab.gothamtechnologies.com vm-k3s-rancher-1.lab.gothamtechnologies.com
 192.168.1.188  monitor.lab.gothamtechnologies.com vm-monitoring-1.lab.gothamtechnologies.com grafana.lab.gothamtechnologies.com logs.lab.gothamtechnologies.com prometheus.lab.gothamtechnologies.com alertmanager.lab.gothamtechnologies.com
-192.168.1.188  dns1.lab.gothamtechnologies.com
+192.168.1.188  dns.lab.gothamtechnologies.com
 192.168.1.189  sso.lab.gothamtechnologies.com vm-sso-1.lab.gothamtechnologies.com
 192.168.1.191  swarm-1.lab.gothamtechnologies.com docker-swarm-1.lab.gothamtechnologies.com
 192.168.1.192  swarm-2.lab.gothamtechnologies.com docker-swarm-2.lab.gothamtechnologies.com
 192.168.1.193  swarm-3.lab.gothamtechnologies.com docker-swarm-3.lab.gothamtechnologies.com
-192.168.1.195  dev.lab.gothamtechnologies.com dns2.lab.gothamtechnologies.com
+192.168.1.195  dev.lab.gothamtechnologies.com
 192.168.1.201  cka-control-1.lab.gothamtechnologies.com vm-k8s-cka-control-1.lab.gothamtechnologies.com
 192.168.1.202  cka-control-2.lab.gothamtechnologies.com vm-k8s-cka-control-2.lab.gothamtechnologies.com
 192.168.1.203  cka-control-3.lab.gothamtechnologies.com vm-k8s-cka-control-3.lab.gothamtechnologies.com

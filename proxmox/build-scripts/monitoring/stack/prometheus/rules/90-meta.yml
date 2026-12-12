@@ -3,7 +3,7 @@ groups:
   - name: meta-targets
     rules:
       - alert: TargetDown
-        expr: up{job!~"node|probe_.*|coredns"} == 0     # coredns: rules/35-dns.yml probes it end-to-end
+        expr: up{job!~"node|probe_.*|coredns", tier!="external"} == 0     # coredns: 35-dns.yml; external = .195, paused routinely
         for: 5m
         labels: { severity: warning }
         annotations:

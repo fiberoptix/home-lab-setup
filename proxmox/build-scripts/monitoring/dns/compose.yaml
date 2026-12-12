@@ -1,4 +1,4 @@
-# Phase 23 B — CoreDNS. Same file on both instances; DNS_IP selects the address it binds (never 0.0.0.0:53:
+# Phase 23 B — CoreDNS on vm-monitoring-1 only. DNS_IP is the address it binds (never 0.0.0.0:53:
 # systemd-resolved owns 127.0.0.53). Deploy with ../5-deploy-dns.sh.
 name: coredns
 services:

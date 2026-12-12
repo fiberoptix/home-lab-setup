@@ -1,0 +1,12 @@
+# Phase 23 C — SSO (Keycloak on vm-sso-1). The login page itself is covered by EndpointDown (probe sso-keycloak, role infra);
+# every app keeps a local admin, so an SSO outage is a warning, not a page.
+groups:
+  - name: sso
+    rules:
+      # Keycloak's brute-force protection already locks the account; this makes sure Andrew hears about it.
+      - alert: SsoLoginFailures
+        expr: sum(increase(keycloak_user_events_total{realm="lab", event="login", error!=""}[15m])) > 10
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value | humanize }} failed SSO logins in 15 min"
+          description: "Who / from where / why: OpenSearch Dashboards → 'SSO (Keycloak, .189) & DNS' → Failed logins. Keycloak admin → Events also lists them."

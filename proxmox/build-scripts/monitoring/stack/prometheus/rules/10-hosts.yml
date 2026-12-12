@@ -11,7 +11,7 @@ groups:
           summary: "{{ $labels.instance }}: node_exporter unreachable for 3 min"
           description: "Host down, agent stopped, or firewall changed. Check `qm status` on .150 and `systemctl status node_exporter`."
       - alert: HostDown
-        expr: up{job="node", tier!~"critical|host"} == 0
+        expr: up{job="node", tier!~"critical|host|external"} == 0     # external = .195, paused routinely
         for: 5m
         labels: { severity: warning }
         annotations:

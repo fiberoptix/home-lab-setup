@@ -244,6 +244,12 @@ function enrich(tag, ts, r)
     r.source  = "docker"
     r.message = r.log and string.gsub(r.log, "\n$", "") or nil; r.log = nil
     r.level   = detect_level(r, r.message)
+    -- Keycloak (vm-sso-1) login events -> fields for the "SSO & DNS" dashboards (Phase 23)
+    if r.container == "keycloak" and r.message and r.message:find("[org.keycloak.events]", 1, true) then
+      local function kv(k) return r.message:match("[%s,]" .. k .. '="([^"]*)"') end
+      r.kc_event = kv("type"); r.kc_realm = kv("realmName"); r.kc_client = kv("clientId")
+      r.kc_user = kv("username"); r.kc_error = kv("error"); r.kc_ip = kv("ipAddress")
+    end
   elseif string.sub(tag, 1, 5) == "file." then
     r.source = string.sub(tag, 6)
     if r.source == "traefik" then

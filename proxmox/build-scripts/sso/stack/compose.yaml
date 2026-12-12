@@ -49,6 +49,8 @@ services:
       KC_PROXY_HEADERS: xforwarded
       KC_HEALTH_ENABLED: "true"
       KC_METRICS_ENABLED: "true"
+      KC_EVENT_METRICS_USER_ENABLED: "true"    # keycloak_user_events_total{event,client_id,error} -> logins in Prometheus
+      KC_SPI_EVENTS_LISTENER__JBOSS_LOGGING__SUCCESS_LEVEL: info   # successful logins in the log too (-> OpenSearch)
       KC_BOOTSTRAP_ADMIN_USERNAME: bootstrap   # temporary; 2-deploy-keycloak.sh creates the permanent master admin
       JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=50"
     ports:

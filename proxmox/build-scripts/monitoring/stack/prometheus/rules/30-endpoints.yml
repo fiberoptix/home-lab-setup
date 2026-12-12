@@ -11,7 +11,7 @@ groups:
           summary: "PROD endpoint {{ $labels.instance }} failing ({{ $labels.target }})"
           description: "Real path: public DNS -> WAN -> router hairpin -> .184 Traefik. Check `docker ps -a` on .184 first."
       - alert: EndpointDown
-        expr: probe_success{role!~"prod|dns"} == 0     # dns: rules/35-dns.yml
+        expr: probe_success{role!~"prod|dns", tier!="external"} == 0     # dns: 35-dns.yml; external = .195 (paused routinely)
         for: 5m
         labels: { severity: warning }
         annotations:

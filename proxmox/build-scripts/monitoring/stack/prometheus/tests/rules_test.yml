@@ -5,53 +5,65 @@ rule_files:
   - ../rules/20-pve-storage.yml
   - ../rules/30-endpoints.yml
   - ../rules/35-dns.yml
+  - ../rules/36-sso.yml
 
 evaluation_interval: 1m
 
 tests:
-  # Phase 23 B drill: dns2 (.195) stopped, dns1 fine -> one WARNING for dns2, no critical, no generic EndpointDown.
+  # Phase 23 B: CoreDNS on .188 dead -> ONE critical (servers silently on 8.8.8.8 meanwhile).
   - interval: 1m
     input_series:
-      - series: 'probe_success{job="probe_dns_lab",instance="dns1",role="dns",tier="critical",host="vm-monitoring-1"}'
-        values: '1x8'
-      - series: 'probe_success{job="probe_dns_public",instance="dns1",role="dns",tier="critical",host="vm-monitoring-1"}'
-        values: '1x8'
-      - series: 'probe_success{job="probe_dns_lab",instance="dns2",role="dns",tier="critical",host="VM-UBUNTU-01"}'
+      - series: 'probe_success{job="probe_dns_lab",instance="dns",role="dns",tier="critical",host="vm-monitoring-1"}'
         values: '1 0 0 0 0 0 0 0 0'
-      - series: 'probe_success{job="probe_dns_public",instance="dns2",role="dns",tier="critical",host="VM-UBUNTU-01"}'
+      - series: 'probe_success{job="probe_dns_public",instance="dns",role="dns",tier="critical",host="vm-monitoring-1"}'
         values: '1 0 0 0 0 0 0 0 0'
     alert_rule_test:
-      - eval_time: 5m
-        alertname: DnsServerDown
-        exp_alerts:
-          - exp_labels: { severity: warning, instance: dns2, host: VM-UBUNTU-01 }
-            exp_annotations:
-              summary: "DNS dns2 (VM-UBUNTU-01) not answering — the house is on the other server"
-              description: "Check `docker ps -a --filter name=coredns` on the host, then `dig @<ip> monitor.gothamtechnologies.com`. Redeploy: proxmox/build-scripts/monitoring/5-deploy-dns.sh"
-      - eval_time: 5m
-        alertname: DnsAllLocalDown
+      - eval_time: 2m
+        alertname: DnsDown
         exp_alerts: []
+      - eval_time: 5m
+        alertname: DnsDown
+        exp_alerts:
+          - exp_labels: { severity: critical, instance: dns, host: vm-monitoring-1 }
+            exp_annotations:
+              summary: "Lab DNS (CoreDNS on vm-monitoring-1) failing — lab names unresolvable; servers are on 8.8.8.8"
+              description: "On .188: `sudo docker ps -a --filter name=coredns`, `dig @192.168.1.188 pve.lab.gothamtechnologies.com`. Redeploy: proxmox/build-scripts/monitoring/5-deploy-dns.sh"
       - eval_time: 5m
         alertname: EndpointDown
         exp_alerts: []
 
-  # Both down -> ONE critical, and the per-server warnings stay quiet (no triple page).
+  # Phase 23 C: a password-guessing burst (12 failures in 10 min) -> warning; 3 typos -> nothing.
   - interval: 1m
     input_series:
-      - series: 'probe_success{job="probe_dns_lab",instance="dns1",role="dns",tier="critical",host="vm-monitoring-1"}'
-        values: '1 0 0 0 0 0 0 0 0'
-      - series: 'probe_success{job="probe_dns_lab",instance="dns2",role="dns",tier="critical",host="VM-UBUNTU-01"}'
-        values: '1 0 0 0 0 0 0 0 0'
+      - series: 'keycloak_user_events_total{job="keycloak",instance="vm-sso-1",realm="lab",event="login",error="invalid_user_credentials"}'
+        values: '0 0 2 4 6 8 10 12 12 12 12 12'
+      - series: 'keycloak_user_events_total{job="keycloak",instance="vm-sso-1",realm="lab",event="login",error=""}'
+        values: '0 1 1 1 1 1 1 1 1 1 1 1'
     alert_rule_test:
-      - eval_time: 5m
-        alertname: DnsAllLocalDown
+      - eval_time: 3m
+        alertname: SsoLoginFailures
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: SsoLoginFailures
         exp_alerts:
-          - exp_labels: { severity: critical }
+          - exp_labels: { severity: warning }
             exp_annotations:
-              summary: "BOTH lab DNS servers failing — lab names (monitor., gitlab., *.lab.) unresolvable; internet still works via 8.8.8.8"
-              description: "Devices fall back to 8.8.8.8 after a 1-5 s timeout on every new lookup. Check coredns on .188 and .195; redeploy with 5-deploy-dns.sh"
-      - eval_time: 5m
-        alertname: DnsServerDown
+              summary: "12 failed SSO logins in 15 min"
+              description: "Who / from where / why: OpenSearch Dashboards → 'SSO (Keycloak, .189) & DNS' → Failed logins. Keycloak admin → Events also lists them."
+
+  # .195 (VMware Desktop guest, tier external) paused for an hour -> NO alert of any kind (Andrew, Dec 11 2026).
+  - interval: 1m
+    input_series:
+      - series: 'up{job="node",instance="VM-UBUNTU-01",role="workstation",tier="external"}'
+        values: '1 0x60'
+      - series: 'probe_success{job="probe_http",instance="script-server",target="http://192.168.1.195/",role="workstation",tier="external",host="VM-UBUNTU-01"}'
+        values: '1 0x60'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: HostDown
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: EndpointDown
         exp_alerts: []
 
   # F1: Traefik down -> the public site probe fails. Must be CRITICAL within 2 min.
