@@ -12,3 +12,14 @@ opensearch_security.multitenancy.tenants.preferred: [Global]
 opensearch_security.multitenancy.tenants.enable_private: false
 opensearch_security.readonly_mode.roles: [kibana_read_only]
 opensearch_security.cookie.secure: false
+# Phase 23 C — SSO via Keycloak (realm lab, client opensearch-dashboards) NEXT TO the admin password form (break-glass).
+# The secret comes from env (secrets/osd_oidc.env, written by sso/3-configure-realm.sh), never from this file.
+opensearch_security.auth.type: ["basicauth", "openid"]
+opensearch_security.auth.multiple_auth_enabled: true
+opensearch_security.openid.connect_url: "https://sso.gothamtechnologies.com/realms/lab/.well-known/openid-configuration"
+opensearch_security.openid.client_id: "opensearch-dashboards"
+opensearch_security.openid.client_secret: "${OSD_OIDC_CLIENT_SECRET}"
+opensearch_security.openid.base_redirect_url: "http://192.168.1.188:5601"
+opensearch_security.openid.scope: "openid profile email"
+opensearch_security.openid.verify_hostnames: true
+opensearch_security.ui.openid.login.buttonname: "Gotham Lab SSO"

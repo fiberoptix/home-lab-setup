@@ -52,6 +52,8 @@ vm "sudo sh -c '
   chown 472:0 $DEST/secrets/grafana_admin_password          # grafana runs as uid 472
   f=$DEST/secrets/grafana_oauth_client_secret               # written by sso/3-configure-realm.sh; empty = SSO button fails, local login fine
   [ -e \$f ] || : > \$f; chown 472:0 \$f; chmod 600 \$f
+  f=$DEST/secrets/osd_oidc.env                              # also from 3-configure-realm.sh; run it BEFORE this deploy
+  [ -s \$f ] || { echo \"MISSING \$f — run sso/3-configure-realm.sh first\"; exit 1; }; chmod 600 \$f
   chown 65534:65534 $DEST/secrets/alertmanager $DEST/secrets/alertmanager/*   # alertmanager runs as nobody
   chmod 700 $DEST/secrets/alertmanager
   [ -L $TARGET/secrets ] || [ -e $TARGET/secrets ] || ln -s $DEST/secrets $TARGET/secrets

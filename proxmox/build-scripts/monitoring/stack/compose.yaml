@@ -148,7 +148,9 @@ services:
     environment:
       OPENSEARCH_HOSTS: '["https://opensearch:9200"]'
       OPENSEARCH_USERNAME: kibanaserver
-    env_file: ./secrets/opensearch-dashboards.env   # OPENSEARCH_PASSWORD (rotated off the demo default)
+    env_file:
+      - ./secrets/opensearch-dashboards.env         # OPENSEARCH_PASSWORD (rotated off the demo default)
+      - ./secrets/osd_oidc.env                      # OSD_OIDC_CLIENT_SECRET (sso/3-configure-realm.sh)
     mem_limit: 1536m
     ports: ["5601:5601"]
     volumes:

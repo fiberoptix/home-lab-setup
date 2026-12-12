@@ -76,3 +76,33 @@ J
 }
 
 client grafana http://192.168.1.188:3000/ S256 "http://192.168.1.188:3000/login/generic_oauth"
+client opensearch-dashboards http://192.168.1.188:5601/ none "http://192.168.1.188:5601/auth/openid/login"   # security plugin: no PKCE
+# PVE redirects to the origin the browser used (no path)
+client proxmox https://192.168.1.150:8006/ none "https://192.168.1.150:8006*" \
+  "https://pve.lab.gothamtechnologies.com:8006*" "https://proxmox.lab.gothamtechnologies.com:8006*"
+client gitlab http://gitlab.gothamtechnologies.com/ S256 "http://gitlab.gothamtechnologies.com/users/auth/openid_connect/callback"
+client rancher https://rancher.gothamtechnologies.com/ none "https://rancher.gothamtechnologies.com/verify-auth"
+
+# ── SAML client: SonarQube Community has SAML built in but no OIDC ──
+SQ=http://192.168.1.183:9000
+sq_body=$(cat <<J
+{"clientId":"sonarqube","name":"sonarqube","protocol":"saml","enabled":true,"frontchannelLogout":true,
+ "rootUrl":"$SQ","baseUrl":"/","redirectUris":["$SQ/oauth2/callback/saml"],
+ "attributes":{"saml.assertion.signature":"true","saml.server.signature":"true","saml.client.signature":"false",
+   "saml.force.post.binding":"true","saml.authnstatement":"true","saml_name_id_format":"username",
+   "saml.signature.algorithm":"RSA_SHA256","saml_assertion_consumer_url_post":"$SQ/oauth2/callback/saml"}}
+J
+)
+id=$(csv clients -r $R -q clientId=sonarqube --fields id)
+if [ -z "$id" ]; then echo "$sq_body" | kc create clients -r $R -f - >/dev/null; id=$(csv clients -r $R -q clientId=sonarqube --fields id); say did "client sonarqube (SAML)"
+else echo "$sq_body" | kc update clients/"$id" -r $R -f -; say ok "client sonarqube (SAML, settings re-applied)"; fi
+have=$(csv clients/"$id"/protocol-mappers/models -r $R --fields name)
+sq_mapper() { # name mapper-type json-config
+  grep -qx "$1" <<<"$have" && return
+  echo "{\"name\":\"$1\",\"protocol\":\"saml\",\"protocolMapper\":\"$2\",\"config\":$3}" | kc create clients/"$id"/protocol-mappers/models -r $R -f - >/dev/null
+  say did "  sonarqube mapper $1"
+}
+sq_mapper login  saml-user-property-mapper '{"user.attribute":"username","attribute.name":"login","attribute.nameformat":"Basic"}'
+sq_mapper email  saml-user-property-mapper '{"user.attribute":"email","attribute.name":"email","attribute.nameformat":"Basic"}'
+sq_mapper name   saml-user-property-mapper '{"user.attribute":"firstName","attribute.name":"name","attribute.nameformat":"Basic"}'
+sq_mapper groups saml-group-membership-mapper '{"attribute.name":"groups","single":"true","full.path":"false","attribute.nameformat":"Basic"}'

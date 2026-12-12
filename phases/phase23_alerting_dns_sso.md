@@ -1,6 +1,6 @@
 # Phase 23: Alerting ON + local DNS (CoreDNS) + SSO (Keycloak)
 
-**Created:** December 11, 2026 — 7:15 PM EST · **Status:** 🔵 APPROVED 7:30 PM ("go") — A ✅ · B ✅ built (client DNS step pending) · C 🔵 Keycloak live, Grafana on SSO
+**Created:** December 11, 2026 — 7:15 PM EST · **Status:** 🔵 APPROVED 7:30 PM ("go") — A ✅ · B ✅ built (client DNS step pending) · C ✅ Keycloak live, 6 apps on SSO (Grafana, OSD, PVE, GitLab, Rancher, SonarQube)
 
 **Decisions (Andrew, Dec 11):** Q1 dead-man = **healthchecks.io**. Q2 TLS = **Let's Encrypt via Route53 DNS-01** (zone-limited IAM key).
 Q3 DNS clients = **whole house via the router DHCP: `.188`, `.195`, `8.8.8.8`** (Andrew: *"if the local DNS is not working or slow it
@@ -106,7 +106,7 @@ CoreDNS (needs rebind protection off; no 8.8.8.8 fallback) vs CoreDNS-side DHCP 
 
 **Router / client step (Andrew) — pending decision.**
 
-## 🔵 C — RESULTS so far (Dec 11, ~8:00–8:35 PM): Keycloak live, Grafana on SSO
+## ✅ C — RESULTS (Dec 11, ~8:00–9:25 PM): Keycloak live, six apps on SSO
 **Decisions:** hostname **`sso.gothamtechnologies.com`** — public Route53 A → `192.168.1.189` (created via CLI, change
 `C063509138O2819SL2Q9J`), because the OIDC *clients* call Keycloak server-side and lab VMs resolve via 8.8.8.8 (a `*.lab` name would
 need a hosts entry on every app host); also in CoreDNS `lab.hosts`. IAM user **`acme-dns-lab`** created by Andrew in the console
@@ -138,7 +138,33 @@ probe `sso-keycloak` (OIDC discovery over the real cert, 200, 90 d left → `Tls
 **Note:** `.195` cannot resolve `sso.` itself (its first resolver is the router → F16 drop); changing `.195` DNS is outside the project
 dir rule — browsers need the per-device DNS from § B to reach the login page.
 
-**Next clients (in order):** OpenSearch Dashboards → Proxmox VE (OpenID realm) → GitLab → Rancher → SonarQube.
+### ✅ All six apps on SSO (Dec 11, ~8:35–9:25 PM) — each proven end-to-end with curl following the real redirects
+| App | How | Group → role | Break-glass (verified) |
+|---|---|---|---|
+| **Grafana** .188:3000 | generic OAuth, PKCE | lab-admins → GrafanaAdmin, lab-viewers → Viewer, none → refused | local `admin` (also with Keycloak stopped) |
+| **OpenSearch Dashboards** .188:5601 | security plugin `openid` + `basicauth` (two buttons); OpenSearch `openid_auth_domain` (bootstrap.sh step 6) | lab-admins → all_access; lab-viewers → readall + kibana_user | `admin`; fluentbit/grafana internal users unaffected (ingest continued) |
+| **Proxmox VE** .150:8006 | OpenID realm `keycloak` (`3-configure-realm.sh`), users `andrew@keycloak`, groups `<g>-keycloak` synced each login | lab-admins-keycloak → Administrator on `/`; lab-viewers-keycloak → PVEAuditor | `root@pam` |
+| **GitLab CE** 19.6.2 .181 | omniauth `openid_connect` block (`sso/gitlab/omniauth.rb`) between markers in gitlab.rb, PKCE, secret in `/etc/gitlab/oidc_client_secret`; reconfigure only on change | CE has no group sync → andrew promoted to admin once by the script | `root` |
+| **Rancher** 2.15.2 .187 | provider `keycloakoidc` via `sso/4-rancher-sso.sh` (configureTest → curl login → testAndApply), access **restricted** to lab-admins/lab-viewers | lab-admins → global `admin`; lab-viewers → `user-base` | local `admin` (now ALSO linked to andrew's Keycloak identity — Rancher's design) |
+| **SonarQube** CB 26.1 .183 | **SAML** (Community has no OIDC) via `sso/5-sonarqube-sso.sh`; Keycloak SAML client signs assertion + document | SAML `groups` → SonarQube groups of the same name: lab-admins = global Administer | local `admin` |
+
+**Gotchas found (each fixed in the scripts):**
+- OpenSearch `openid_connect_idp.enable_ssl` with no CA list falls back to the (empty, PEM-configured) transport truststore and the
+  auth domain never initialises → `pemtrustedcas_filepath: /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem`.
+- Proxmox resolves via the router (F16 drop) → `/etc/hosts` line `192.168.1.189 sso.gothamtechnologies.com` on .150 (backup
+  `/etc/hosts.bak-p23-*`); no DNS dependency at boot.
+- Rancher's `redirectUrl` has empty `scope=`/`state=` — the UI fills them; without `scope=openid` Keycloak returns no id_token
+  (`no id_token field in oauth2 token`). Login entry in 2.15 is `/v1-oidc/keycloakoidc?scope=…&state=…`.
+- The Rancher pod has `SSL_CERT_DIR=/etc/rancher/ssl` (private CA) — curl in the pod fails, Go still loads `/etc/ssl/ca-bundle.pem`.
+- GitLab named the first SSO user `andrew1` and SonarQube `andrew62002` (no clash existed) → renamed to `andrew`; both match
+  on the external identity, re-login verified.
+- `kcadm` without `-r lab` queries `master` → realm script exited silently; output filters (`| grep`) had hidden the exit code.
+
+**Portal:** new card **Single sign-on** (Keycloak account page, live dot = `sso-keycloak` probe); Alertmanager card text
+"sending: off" → "critical → Telegram + email".
+
+**Not done / later:** per-device DNS on Andrew's Macs/iPhone (§ B — needed for the browser to reach `sso.`); MFA (OTP) for andrew;
+Jenkins (.185) not in scope.
 
 ## Things I Know (Andrew)
 *(for Andrew to add)*
