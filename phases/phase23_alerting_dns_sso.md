@@ -243,5 +243,29 @@ collision-avoidance choice, listed in the plan but never called out. Andrew chos
 - **Add a site**: one line in `sites.txt` (e.g. `games  http://192.168.1.250:8081`), run `deploy-sites.sh`, open
   `https://games.gothamtechnologies.com`. Needs the app to tolerate a proxy (most do); for SSO, register that URL in Keycloak.
 
+## ✅ vm-edge-1 (.190) — DNS + site proxy on their own VM (Dec 11, ~10:20–10:45 PM)
+🙋 Andrew asked why DNS ran on the monitoring VM and the proxy on the SSO server; chose a dedicated edge VM. Reason: role
+mixing — monitoring should watch the infrastructure from OUTSIDE, and the SSO server should not be everyone's front door; one VM
+restart took two roles down. (All VMs share the Z6, so this protects against VM-level failures, not host failure.)
+- **VM 190 `vm-edge-1` `.190`** — 2c / 2 GB / 20 GB, `vm-critical`, `onboot 1`, **`startup order=1`** (with GitLab) —
+  `edge/1-provision-vm.sh` + `host_setup.sh --no-nas --server` + node_exporter, cAdvisor, Fluent Bit (`--role infra`), retention
+  (`--profile standard`).
+- **`proxmox/build-scripts/edge/`** (one place): `compose.yaml` (coredns + traefik), `dns/` (Dockerfile, Corefile, lab.hosts —
+  moved from `monitoring/dns`), `traefik/` (traefik.yml with the wildcard default TLS, `dynamic/sites.yml` generated), `sites.txt`
+  (moved from `sites/`), **`deploy.sh`** = validate (Route53 clash check on sites AND lab.hosts) → generate → rsync `/opt/edge` →
+  AWS key from PASSWORDS.md → `compose up --build` → test DNS + every site. Replaces `sites/deploy-sites.sh` and
+  `monitoring/5-deploy-dns.sh` (deleted). Own wildcard cert issued on .190 (~80 s).
+- **Cutover (no lookup lost)**: edge up and tested → `.188` CoreDNS fed the same data (transitional, for Andrew's desktop) →
+  `setup_lab_dns.sh` now `DNS=192.168.1.190` on 12 servers (`.180–.183 .185 .187–.193`) → PVE `/etc/resolv.conf` `nameserver
+  192.168.1.190` → monitoring retargeted (CoreDNS job + probes `.190`, `vm-edge-1` node/cadvisor/fluentbit/traefik, DnsDown text,
+  dns_lab query `vm-edge-1.` → .190, SSO & DNS dashboard gains "Edge proxy — requests / p95 by site", OSD dashboard #13 scope
+  `host:vm-sso-1 or host:vm-edge-1`), blackbox recreated → `.189` Traefik back to **Keycloak only** (`dynamic/sso.yml`; a site name
+  there now 404).
+- **Proven after cutover**: SSO E2E via the edge on grafana / logs / pve / sonar (andrew admin everywhere); all `vm-edge-1`
+  targets, both DNS probes, six `edge-*` probes = 1; only Watchdog firing. `DnsDown` is now evaluated from `.188`, i.e. it also
+  fires when the whole edge VM is down.
+- ✅ Transitional CoreDNS on `.188` removed (container, image, `/opt/coredns`) after Andrew switched his Windows desktop to
+  `192.168.1.190` (Dec 11, ~10:50 PM). `.188` itself resolves through the edge.
+
 ## Things I Know (Andrew)
 *(for Andrew to add)*

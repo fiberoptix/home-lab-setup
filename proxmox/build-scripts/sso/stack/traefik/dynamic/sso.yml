@@ -1,4 +1,4 @@
-# Phase 23 C — Keycloak route (re-read on change). Lab sites are in sites.yml (generated).
+# Phase 23 C — Keycloak route (re-read on change). Lab sites are on vm-edge-1 (edge/sites.txt).
 http:
   routers:
     keycloak:

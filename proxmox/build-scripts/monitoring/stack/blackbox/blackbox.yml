@@ -32,11 +32,11 @@ modules:
     dns:
       transport_protocol: udp
       preferred_ip_protocol: ip4
-      query_name: vm-monitoring-1.gothamtechnologies.com
+      query_name: vm-edge-1.gothamtechnologies.com
       query_type: A
       valid_rcodes: [NOERROR]
       validate_answer_rrs:
-        fail_if_not_matches_regexp: ['.*\t192\.168\.1\.188$']
+        fail_if_not_matches_regexp: ['.*\t192\.168\.1\.190$']
   # dns_public: forwarding to the upstreams works (what every phone/laptop in the house depends on).
   dns_public:
     prober: dns

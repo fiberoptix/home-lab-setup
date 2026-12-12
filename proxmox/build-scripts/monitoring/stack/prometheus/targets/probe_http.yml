@@ -28,16 +28,16 @@
   labels: { name: hello-rancher, role: k8s, tier: ephemeral, host: vm-k3s-rancher-1 }
 - targets: ["http://192.168.1.195/"]
   labels: { name: script-server, role: workstation, tier: external, host: VM-UBUNTU-01 }
-# Phase 23: lab sites through the edge proxy (Traefik on vm-sso-1, wildcard cert, sites/sites.txt). Resolved by the lab DNS.
+# Phase 23: lab sites through the edge proxy (Traefik on vm-edge-1 .190, wildcard cert, edge/sites.txt). Resolved by the lab DNS.
 - targets: ["https://grafana.gothamtechnologies.com/api/health"]
-  labels: { name: edge-grafana, role: infra, tier: critical, host: vm-sso-1 }
+  labels: { name: edge-grafana, role: infra, tier: critical, host: vm-edge-1 }
 - targets: ["https://logs.gothamtechnologies.com/app/login"]
-  labels: { name: edge-logs, role: infra, tier: critical, host: vm-sso-1 }
+  labels: { name: edge-logs, role: infra, tier: critical, host: vm-edge-1 }
 - targets: ["https://prometheus.gothamtechnologies.com/-/ready"]
-  labels: { name: edge-prometheus, role: infra, tier: critical, host: vm-sso-1 }
+  labels: { name: edge-prometheus, role: infra, tier: critical, host: vm-edge-1 }
 - targets: ["https://alerts.gothamtechnologies.com/-/ready"]
-  labels: { name: edge-alerts, role: infra, tier: critical, host: vm-sso-1 }
+  labels: { name: edge-alerts, role: infra, tier: critical, host: vm-edge-1 }
 - targets: ["https://sonar.gothamtechnologies.com/api/system/status"]
-  labels: { name: edge-sonar, role: infra, tier: critical, host: vm-sso-1 }
+  labels: { name: edge-sonar, role: infra, tier: critical, host: vm-edge-1 }
 - targets: ["https://pve.gothamtechnologies.com/"]
-  labels: { name: edge-pve, role: infra, tier: critical, host: vm-sso-1 }
+  labels: { name: edge-pve, role: infra, tier: critical, host: vm-edge-1 }

@@ -10,12 +10,12 @@ rule_files:
 evaluation_interval: 1m
 
 tests:
-  # Phase 23 B: CoreDNS on .188 dead -> ONE critical (servers silently on 8.8.8.8 meanwhile).
+  # Phase 23: CoreDNS on vm-edge-1 dead -> ONE critical (servers silently on 8.8.8.8 meanwhile).
   - interval: 1m
     input_series:
-      - series: 'probe_success{job="probe_dns_lab",instance="dns",role="dns",tier="critical",host="vm-monitoring-1"}'
+      - series: 'probe_success{job="probe_dns_lab",instance="dns",role="dns",tier="critical",host="vm-edge-1"}'
         values: '1 0 0 0 0 0 0 0 0'
-      - series: 'probe_success{job="probe_dns_public",instance="dns",role="dns",tier="critical",host="vm-monitoring-1"}'
+      - series: 'probe_success{job="probe_dns_public",instance="dns",role="dns",tier="critical",host="vm-edge-1"}'
         values: '1 0 0 0 0 0 0 0 0'
     alert_rule_test:
       - eval_time: 2m
@@ -24,10 +24,10 @@ tests:
       - eval_time: 5m
         alertname: DnsDown
         exp_alerts:
-          - exp_labels: { severity: critical, instance: dns, host: vm-monitoring-1 }
+          - exp_labels: { severity: critical, instance: dns, host: vm-edge-1 }
             exp_annotations:
-              summary: "Lab DNS (CoreDNS on vm-monitoring-1) failing — local names unresolvable; servers are on 8.8.8.8"
-              description: "On .188: `sudo docker ps -a --filter name=coredns`, `dig @192.168.1.188 vm-monitoring-1.gothamtechnologies.com`. Redeploy: proxmox/build-scripts/monitoring/5-deploy-dns.sh"
+              summary: "Lab DNS (CoreDNS on vm-edge-1) failing — local names unresolvable; servers are on 8.8.8.8"
+              description: "On .190 (vm-edge-1): `sudo docker ps -a --filter name=coredns`, `dig @192.168.1.190 vm-edge-1.gothamtechnologies.com`. Redeploy: proxmox/build-scripts/edge/deploy.sh"
       - eval_time: 5m
         alertname: EndpointDown
         exp_alerts: []

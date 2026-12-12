@@ -201,8 +201,8 @@ DASHES = [  # id, title, scope DQL, description, extra panels [(id, kind, w, h)]
      "Prometheus, Alertmanager, Grafana, OpenSearch, Dashboards, exporters, portal, Fluent Bit (incl. the .184 pull).",
      [(V_TBL_CTR, "v", 24, 11), (V_TBL_UNIT, "v", 24, 11)], []),
     # Phase 23: kc_* fields are extracted from Keycloak's [org.keycloak.events] lines by setup_fluentbit.sh (lab.lua)
-    ("lab-logs-sso-dns", "SSO (Keycloak, .189) & DNS", "host:vm-sso-1 or container:coredns",
-     "Who logged in to which app, failed logins (user / IP / reason), Keycloak + Traefik + Postgres on vm-sso-1, CoreDNS errors on .188.",
+    ("lab-logs-sso-dns", "SSO (Keycloak, .189) & edge (DNS + proxy, .190)", "host:vm-sso-1 or host:vm-edge-1",
+     "Who logged in to which app, failed logins (user / IP / reason), Keycloak + Traefik + Postgres on vm-sso-1, CoreDNS + edge Traefik on vm-edge-1.",
      [(metric("lab-v-kc-logins", "Successful logins", "kc_event:LOGIN", "logins"), "v", 12, 7),
       (metric("lab-v-kc-failed", "Failed logins", "kc_event:LOGIN_ERROR", "failed logins"), "v", 12, 7),
       (bars("lab-v-kc-events", "Login events over time", "kc_event", "_exists_:kc_event"), "v", 24, 11),
@@ -213,7 +213,8 @@ DASHES = [  # id, title, scope DQL, description, extra panels [(id, kind, w, h)]
      [search("lab-s-kc-events", "Login events (newest first)", "_exists_:kc_event",
              ["kc_event", "kc_user", "kc_client", "kc_ip", "kc_error", "kc_realm"]),
       search("lab-s-kc-warn", "Keycloak warnings and errors", "container:keycloak and level:(warning or err or crit)", COLS),
-      search("lab-s-coredns", "CoreDNS (lab DNS on .188)", "container:coredns", COLS)]),
+      search("lab-s-coredns", "CoreDNS (lab DNS on vm-edge-1)", "container:coredns", COLS),
+      search("lab-s-edge", "Edge proxy (Traefik on vm-edge-1)", "host:vm-edge-1 and container:traefik", COLS)]),
 ]
 
 NAV = ("**Lab logs:** " + " · ".join(f"[{t.split(' (')[0]}](#/view/{i})" for i, t, *_ in DASHES)

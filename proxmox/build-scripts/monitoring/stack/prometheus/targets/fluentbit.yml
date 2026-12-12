@@ -6,6 +6,8 @@
   labels: { instance: vm-monitoring-1, role: infra, tier: critical }
 - targets: ["192.168.1.189:2020"]
   labels: { instance: vm-sso-1, role: infra, tier: critical }
+- targets: ["192.168.1.190:2020"]
+  labels: { instance: vm-edge-1, role: infra, tier: critical }
 - targets: ["192.168.1.180:2020"]
   labels: { instance: vm-docker-qa-1, role: qa, tier: ephemeral }
 - targets: ["192.168.1.181:2020"]

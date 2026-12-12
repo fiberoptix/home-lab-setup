@@ -841,7 +841,7 @@
     },
     {
       "type": "row",
-      "title": "Lab DNS \u2014 CoreDNS on vm-monitoring-1 (.188)  \u00b7  servers: .188 global + 8.8.8.8 link (parallel, first success wins)",
+      "title": "Lab edge \u2014 vm-edge-1 (.190): CoreDNS + site proxy  \u00b7  servers: .190 global + 8.8.8.8 link (parallel, first success wins)",
       "id": 15,
       "collapsed": false,
       "gridPos": {
@@ -860,7 +860,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "probe_dns_lab (vm-monitoring-1 \u2192 .188) and probe_dns_public (www.google.com)",
+      "description": "probe_dns_lab (vm-edge-1 \u2192 .190) and probe_dns_public (www.google.com)",
       "gridPos": {
         "x": 0,
         "y": 30,
@@ -1045,7 +1045,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Names in dns/config/lab.hosts",
+      "description": "Names in edge/dns/config/lab.hosts (machines + generated sites)",
       "gridPos": {
         "x": 12,
         "y": 30,
@@ -1375,6 +1375,110 @@
           },
           "expr": "histogram_quantile(0.95, sum by (le, to) (rate(coredns_proxy_request_duration_seconds_bucket{job=\"coredns\", proxy_name=\"forward\"}[5m])))",
           "legendFormat": "{{to}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Edge proxy \u2014 requests by site",
+      "id": 25,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (service) (rate(traefik_service_requests_total{instance=\"vm-edge-1\"}[5m]))",
+          "legendFormat": "{{service}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Edge proxy \u2014 p95 latency by site",
+      "id": 26,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 42,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, service) (rate(traefik_service_request_duration_seconds_bucket{instance=\"vm-edge-1\"}[5m])))",
+          "legendFormat": "{{service}}",
           "refId": "A"
         }
       ]

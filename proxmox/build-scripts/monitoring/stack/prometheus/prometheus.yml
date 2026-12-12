@@ -96,6 +96,8 @@ scrape_configs:
         labels: { instance: vm-www-1, role: prod, tier: critical }
       - targets: ["192.168.1.189:8082"]
         labels: { instance: vm-sso-1, role: infra, tier: critical }
+      - targets: ["192.168.1.190:8082"]
+        labels: { instance: vm-edge-1, role: infra, tier: critical }
 
   # ── Keycloak management interface (:9000, health + metrics only) — Phase 23 C ─
   - job_name: keycloak
@@ -150,7 +152,7 @@ scrape_configs:
       - files: ["/etc/prometheus/targets/probe_tcp.yml"]
     relabel_configs: *probe_relabel
 
-  # ── lab DNS (Phase 23 B): CoreDNS on .188 ─────────────────────
+  # ── lab DNS (Phase 23): CoreDNS on vm-edge-1 (.190) ───────────
   - job_name: probe_dns_lab
     metrics_path: /probe
     params: { module: [dns_lab] }
@@ -165,5 +167,5 @@ scrape_configs:
     relabel_configs: *probe_relabel
   - job_name: coredns
     static_configs:
-      - targets: ["192.168.1.188:9153"]
+      - targets: ["192.168.1.190:9153"]
         labels: { instance: dns, role: dns, tier: critical }

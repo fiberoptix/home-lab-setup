@@ -61,13 +61,15 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
 - **Log dashboards (OpenSearch, `:5601`) are code: `stack/opensearch/dashboards.py`** — a re-run OVERWRITES UI edits. Global tenant only
   (private disabled in `stack/opensearch-dashboards/config/`). PVE host ships logs via vendor `fluent-bit` **5.2.1 on apt HOLD** —
   `proxmox-update.sh` will not move it; upgrade = bump `NATIVE_VER` in `setup_fluentbit.sh --native`. No k8s logs (decision Dec 11).
-- **Every new web service gets a name via `proxmox/build-scripts/sites/sites.txt` → `sites/deploy-sites.sh`** (Phase 23):
-  `https://<name>.gothamtechnologies.com` → host:port through Traefik on `.189` (wildcard cert), local DNS only. Never a `.lab` name,
+- **Every new web service gets a name via `proxmox/build-scripts/edge/sites.txt` → `edge/deploy.sh`** (Phase 23):
+  `https://<name>.gothamtechnologies.com` → host:port through Traefik on **vm-edge-1 `.190`** (wildcard cert), local DNS only. Never a `.lab` name,
   never a port in the URL, never a Route53 record for a LAN-only site, never a name Route53 already has (the script refuses).
   If it should use SSO: register THAT https URL in `sso/stack/realm/configure.sh` → `sso/3-configure-realm.sh`, keep its local admin.
   Whole new-VM / new-service checklist: `reference/vm_standard.md` § 0.
-- **Nothing at runtime may depend on `.195`** (VMware Desktop guest, paused routinely; `tier: external` never alerts). Lab DNS =
-  CoreDNS on `.188` only; servers use it via `www/ubuntu/setup_lab_dns.sh` (resolved global `.188` + link 8.8.8.8).
+- **Nothing at runtime may depend on `.195`** (VMware Desktop guest, paused routinely; `tier: external` never alerts).
+  **vm-edge-1 `.190` = the lab front door**: CoreDNS (lab DNS) + Traefik (site proxy), deployed only by `edge/deploy.sh`
+  (machine names: `edge/dns/config/lab.hosts`). Servers + PVE use it via `www/ubuntu/setup_lab_dns.sh` (resolved global `.190` +
+  link 8.8.8.8). `.188` = monitoring only (watches the edge from outside); `.189` = Keycloak only (own Traefik for `sso.`).
 - **`onboot` describes the NEXT boot, not now.** `onboot 1`: 180–185, 187, 188. `onboot 0`: 186, 191–193, 201–205 (after a
   host reboot start them by hand; Swarm first for Phase 17). Startup order ≠ readiness.
 - Kernel: host pinned to **`7.0.14-26-pve`** (since Oct 27, 2026; fallbacks `7.0.14-4`, `7.0.6-2`). Test with `--next-boot`.

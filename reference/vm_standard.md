@@ -9,11 +9,11 @@ Topic reference (not tied to one phase). Loaded ON TOUCH via `phases/INDEX.md`. 
 |---|---|---|---|
 | 1 | new VM | provision from template 9000 (copy a `1-provision-vm.sh`, own NODE line), then `host_setup.sh --no-nas --server` | `proxmox/build-scripts/*/1-provision-vm.sh` |
 | 2 | new VM | metrics + logs agents, then list the host in the target files | `www/ubuntu/setup_node_exporter.sh`, `setup_cadvisor.sh`, `setup_fluentbit.sh --role <role>`, `setup_retention.sh`; `monitoring/stack/prometheus/targets/{node,cadvisor,fluentbit}.yml` → `monitoring/2-deploy-stack.sh` |
-| 3 | new VM | lab DNS on the VM (`.188` + 8.8.8.8) and a machine name | `www/ubuntu/setup_lab_dns.sh`; `monitoring/dns/config/lab.hosts` → `monitoring/5-deploy-dns.sh` |
-| 4 | **anything with a web UI** | one line `name  http(s)://host:port  [insecure]` → `https://<name>.gothamtechnologies.com` (no port, real cert, many names per IP) | `proxmox/build-scripts/sites/sites.txt` → `sites/deploy-sites.sh` |
+| 3 | new VM | lab DNS on the VM (`.190` + 8.8.8.8) and a machine name | `www/ubuntu/setup_lab_dns.sh`; `edge/dns/config/lab.hosts` → `edge/deploy.sh` |
+| 4 | **anything with a web UI** | one line `name  http(s)://host:port  [insecure]` → `https://<name>.gothamtechnologies.com` (no port, real cert, many names per IP) | `proxmox/build-scripts/edge/sites.txt` → `edge/deploy.sh` (proxy = vm-edge-1 `.190`) |
 | 5 | web UI | probe through the proxy + portal card | `targets/probe_http.yml` (`edge-<name>`), `monitoring/stack/portal/html/index.html` |
 | 6 | should use SSO | client with the step-4 URL; app told its public URL; local admin kept as break-glass | `sso/stack/realm/configure.sh` → `sso/3-configure-realm.sh` (+ app config) |
-| 7 | always | never a name Route53 already has (it would be hidden), never `cap.` / `www.` / `dionysus.`; nothing may depend on `.195` | `deploy-sites.sh` / `5-deploy-dns.sh` refuse clashes |
+| 7 | always | never a name Route53 already has (it would be hidden), never `cap.` / `www.` / `dionysus.`; nothing may depend on `.195` | `edge/deploy.sh` refuses clashes |
 
 ---
 
