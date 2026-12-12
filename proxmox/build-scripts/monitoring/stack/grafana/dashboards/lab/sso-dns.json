@@ -860,7 +860,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "probe_dns_lab (pve.lab \u2192 .150) and probe_dns_public (www.google.com)",
+      "description": "probe_dns_lab (vm-monitoring-1 \u2192 .188) and probe_dns_public (www.google.com)",
       "gridPos": {
         "x": 0,
         "y": 30,

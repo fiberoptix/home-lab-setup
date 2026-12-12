@@ -26,8 +26,8 @@ tests:
         exp_alerts:
           - exp_labels: { severity: critical, instance: dns, host: vm-monitoring-1 }
             exp_annotations:
-              summary: "Lab DNS (CoreDNS on vm-monitoring-1) failing — lab names unresolvable; servers are on 8.8.8.8"
-              description: "On .188: `sudo docker ps -a --filter name=coredns`, `dig @192.168.1.188 pve.lab.gothamtechnologies.com`. Redeploy: proxmox/build-scripts/monitoring/5-deploy-dns.sh"
+              summary: "Lab DNS (CoreDNS on vm-monitoring-1) failing — local names unresolvable; servers are on 8.8.8.8"
+              description: "On .188: `sudo docker ps -a --filter name=coredns`, `dig @192.168.1.188 vm-monitoring-1.gothamtechnologies.com`. Redeploy: proxmox/build-scripts/monitoring/5-deploy-dns.sh"
       - eval_time: 5m
         alertname: EndpointDown
         exp_alerts: []

@@ -210,5 +210,38 @@ paused state would also have emailed DnsServerDown / TargetDown warnings every t
 - **Break-glass re-verified** (login endpoints, passwords from PASSWORDS.md): Grafana 200 · OSD 200 · PVE root@pam 200 · GitLab
   root (git over HTTP) OK · Rancher 201 · SonarQube 200 · Keycloak master admin 200.
 
+## ✅ Lab sites — plain names + edge proxy (Dec 11, ~10:00–10:30 PM) — replaces the `*.lab` names
+🙋 Andrew: *"I did not know you were adding 'lab' to the DNS names … I thought I could add hostnames to a local DNS and have them
+route locally, and if they do not exist it would check 8.8.8.8 → Route53 … e.g. games.gothamtechnologies.com on .250 … many names
+to the same IP on different ports … the 'lab' path is longer to type and does not work with SSO."* — Correct. `.lab` was my
+collision-avoidance choice, listed in the plan but never called out. Andrew chose: full redesign, remove `.lab`.
+- **What DNS can and cannot do:** CoreDNS answers ANY name listed (no `.lab` needed) and forwards everything else to
+  8.8.8.8 → Route53. DNS never carries a port → many names on one IP/different ports needs a **reverse proxy** routing by name.
+  The same proxy gives every app ONE clean URL, which is what SSO needs (the URL registered in Keycloak must be the one typed).
+- **Edge proxy = Traefik on vm-sso-1 (.189)**: `providers.file.directory` (`dynamic/sso.yml` + generated `dynamic/sites.yml`);
+  `websecure` default TLS = Let's Encrypt **wildcard `*.gothamtechnologies.com`** (DNS-01, same `acme-dns-lab` key — its policy
+  allows `_acme-challenge.*`; issued Dec 11, expires 2027-03-12, auto-renew). Keycloak keeps its own `sso.` cert.
+- **Registry `proxmox/build-scripts/sites/sites.txt`** (`name  backend  [insecure]`) → **`sites/deploy-sites.sh`**: validates
+  (syntax, reserved cap/dionysus/www/sso, **refuses any name Route53 already has**), regenerates the `### BEGIN sites` block of
+  `lab.hosts` (every name → .189) and `traefik/dynamic/sites.yml`, deploys Traefik (restart only if `traefik.yml` changed) and
+  CoreDNS, then tests each name (DNS → .189, HTTPS 2xx/3xx, issuer Let's Encrypt). Idempotent; `--check`.
+- **Sites now**: `https://grafana.` (→ .188:3000) · `logs.` (OSD, .188:5601) · `prometheus.` (.188:9091) · `alerts.` (.188:9093) ·
+  `sonar.` (.183:9000) · `pve.` (.150:8006, insecure backend) — all `.gothamtechnologies.com`, all tested OK.
+- **`lab.hosts`** = only names NOT in Route53: machines by VM hostname (`vm-gitlab-1.gothamtechnologies.com`, `nas.`,
+  `docker-swarm-1.`, `cka-vip.` …) + the generated sites block. `.lab` names and the F16 duplicates (`monitor. gitlab. rancher. sso.`
+  — CoreDNS gets them from Route53 through the forwarder) removed. `5-deploy-dns.sh` refuses any `lab.hosts` name Route53 answers.
+  DNS probe now asks `vm-monitoring-1.gothamtechnologies.com` (local-only).
+- **SSO re-registered on the new names**: Grafana `GF_SERVER_ROOT_URL=https://grafana.gothamtechnologies.com/`; OSD
+  `base_redirect_url=https://logs.…`; SonarQube `serverBaseURL=https://sonar.…` (admin API still direct); Proxmox redirect list
+  `https://pve.…*`, `https://192.168.1.150:8006*`, `https://proxmox.…:8006*`. **E2E proven on each new URL**: Grafana andrew
+  GrafanaAdmin · OSD andrew all_access · PVE andrew@keycloak ticket · SonarQube andrew Administer. GitLab / Rancher / Keycloak
+  keep their Route53 names (already SSO). SSO works ONLY on the canonical URL of each app (by design of OIDC/SAML redirects).
+- **Monitoring**: probes `edge-{grafana,logs,prometheus,alerts,sonar,pve}` through the proxy (EndpointDown warns if a route
+  breaks); blackbox recreated so it resolves through the lab DNS. **Portal** links → the HTTPS names.
+- **Limits**: local names only on devices using `.188` (lab servers, Andrew's desktop) — not on LTE (Tailscale split DNS later).
+  `.189` down → proxied names down; direct `IP:port` + local admins still work. noVNC console via `pve.` not yet tried in a browser.
+- **Add a site**: one line in `sites.txt` (e.g. `games  http://192.168.1.250:8081`), run `deploy-sites.sh`, open
+  `https://games.gothamtechnologies.com`. Needs the app to tolerate a proxy (most do); for SSO, register that URL in Keycloak.
+
 ## Things I Know (Andrew)
 *(for Andrew to add)*

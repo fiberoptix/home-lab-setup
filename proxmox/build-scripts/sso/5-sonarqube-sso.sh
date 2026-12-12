@@ -6,7 +6,8 @@
 # Needs: 3-configure-realm.sh first; PASSWORDS.md § SonarQube Web Interface (admin password).
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
-SQ=http://192.168.1.183:9000
+SQ=http://192.168.1.183:9000                 # admin API (direct)
+SQ_URL=https://sonar.gothamtechnologies.com   # what users and Keycloak see (edge proxy)
 KC=https://sso.gothamtechnologies.com/realms/lab
 SP=$(awk -F'|' '/^## SonarQube Web Interface/{f=1} f&&/\*\*Password\*\*/{gsub(/ /,"",$3); print $3; exit}' "$REPO/PASSWORDS.md")
 [ -n "$SP" ] || { echo "SonarQube admin password missing from PASSWORDS.md" >&2; exit 1; }
@@ -18,7 +19,7 @@ CERT=$(ssh -n agamache@192.168.1.189 "sudo docker exec keycloak /opt/keycloak/bi
 [ -n "$CERT" ] || { echo "  FAIL no RS256 signing cert in realm lab"; exit 1; }
 
 set_kv() { api -X POST "$SQ/api/settings/set" --data-urlencode "key=$1" --data-urlencode "value=$2" >/dev/null && printf '  ok   %s\n' "$1"; }
-set_kv sonar.core.serverBaseURL "$SQ"
+set_kv sonar.core.serverBaseURL "$SQ_URL"
 set_kv sonar.auth.saml.applicationId sonarqube
 set_kv sonar.auth.saml.providerName "Gotham Lab SSO"
 set_kv sonar.auth.saml.providerId "$KC"

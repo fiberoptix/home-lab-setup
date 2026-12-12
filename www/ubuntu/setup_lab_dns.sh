@@ -12,7 +12,7 @@
 #
 # HOW: one systemd-resolved drop-in, DNS=192.168.1.188 as the GLOBAL server; the link keeps its servers (8.8.8.8 from
 # netplan / NetworkManager, untouched). resolved sends each query to both and returns the first SUCCESSFUL answer, so:
-#   - *.lab.gothamtechnologies.com  -> answered by .188 (8.8.8.8's NXDOMAIN does not win)
+#   - local-only names (lab.hosts, sites) -> answered by .188 (8.8.8.8's NXDOMAIN does not win)
 #   - public names                  -> whichever answers first (same answer)
 #   - .188 down                     -> public names still resolve with no timeout; only lab names fail
 #   - .188 back                     -> lab names work again at once (no "stuck on the fallback" as with a server list)
@@ -33,7 +33,7 @@ esac
 show() {
   resolvectl status | awk '/^Global/{s="global"} /^Link [0-9]+ \(/{s=$3} /DNS Servers:/{sub(/.*DNS Servers: */,""); print "  " s ": " $0}' \
     | grep -vE "\((docker|br-|veth)" | head -3
-  for n in pve.lab.gothamtechnologies.com sso.gothamtechnologies.com www.google.com; do
+  for n in vm-monitoring-1.gothamtechnologies.com grafana.gothamtechnologies.com www.google.com; do
     printf '  %-34s %s\n' "$n" "$(getent ahostsv4 "$n" | awk '{print $1; exit}')"
   done
 }

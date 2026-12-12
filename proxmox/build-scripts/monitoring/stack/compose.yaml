@@ -57,7 +57,7 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
-      GF_SERVER_ROOT_URL: http://192.168.1.188:3000/
+      GF_SERVER_ROOT_URL: https://grafana.gothamtechnologies.com/   # via the edge proxy on .189 (sites/sites.txt)
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/lab/lab-overview.json
       GF_PLUGINS_PREINSTALL_SYNC: grafana-opensearch-datasource@2.34.9
       # Phase 23 C — SSO via Keycloak (realm lab, client grafana). The local admin form stays as break-glass.
@@ -79,7 +79,7 @@ services:
       GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: "contains(groups[*], 'lab-admins') && 'GrafanaAdmin' || contains(groups[*], 'lab-viewers') && 'Viewer'"
       GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT: "true"
       GF_AUTH_GENERIC_OAUTH_ALLOW_ASSIGN_GRAFANA_ADMIN: "true"
-      GF_AUTH_SIGNOUT_REDIRECT_URL: https://sso.gothamtechnologies.com/realms/lab/protocol/openid-connect/logout?client_id=grafana&post_logout_redirect_uri=http%3A%2F%2F192.168.1.188%3A3000%2Flogin
+      GF_AUTH_SIGNOUT_REDIRECT_URL: https://sso.gothamtechnologies.com/realms/lab/protocol/openid-connect/logout?client_id=grafana&post_logout_redirect_uri=https%3A%2F%2Fgrafana.gothamtechnologies.com%2Flogin
     ports: ["3000:3000"]
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro

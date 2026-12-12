@@ -80,16 +80,16 @@ J
   csv clients/"$id"/client-secret -r $R --fields value | install -m 600 /dev/stdin /opt/sso/secrets/clients/"$cid".secret
 }
 
-client grafana http://192.168.1.188:3000/ S256 "http://192.168.1.188:3000/login/generic_oauth"
-client opensearch-dashboards http://192.168.1.188:5601/ none "http://192.168.1.188:5601/auth/openid/login"   # security plugin: no PKCE
+client grafana https://grafana.gothamtechnologies.com/ S256 "https://grafana.gothamtechnologies.com/login/generic_oauth"
+client opensearch-dashboards https://logs.gothamtechnologies.com/ none "https://logs.gothamtechnologies.com/auth/openid/login"   # security plugin: no PKCE
 # PVE redirects to the origin the browser used (no path)
-client proxmox https://192.168.1.150:8006/ none "https://192.168.1.150:8006*" \
-  "https://pve.lab.gothamtechnologies.com:8006*" "https://proxmox.lab.gothamtechnologies.com:8006*"
+client proxmox https://pve.gothamtechnologies.com/ none "https://pve.gothamtechnologies.com*" \
+  "https://192.168.1.150:8006*" "https://proxmox.gothamtechnologies.com:8006*"
 client gitlab http://gitlab.gothamtechnologies.com/ S256 "http://gitlab.gothamtechnologies.com/users/auth/openid_connect/callback"
 client rancher https://rancher.gothamtechnologies.com/ none "https://rancher.gothamtechnologies.com/verify-auth"
 
 # ── SAML client: SonarQube Community has SAML built in but no OIDC ──
-SQ=http://192.168.1.183:9000
+SQ=https://sonar.gothamtechnologies.com
 sq_body=$(cat <<J
 {"clientId":"sonarqube","name":"sonarqube","protocol":"saml","enabled":true,"frontchannelLogout":true,
  "rootUrl":"$SQ","baseUrl":"/","redirectUris":["$SQ/oauth2/callback/saml"],

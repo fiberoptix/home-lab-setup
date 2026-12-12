@@ -1,5 +1,5 @@
 # Phase 23 B — the lab resolver. Every lab server (and Andrew's devices) use .188 first and 8.8.8.8 as fallback, so a
-# dead CoreDNS costs the lab names (*.lab, the F16 names) and ~1 s per first lookup — not the internet.
+# dead CoreDNS costs the local-only names (lab.hosts + sites) and ~1 s per first lookup — not the internet.
 # If the whole of .188 is down this rule cannot fire: the healthchecks.io dead-man (Watchdog) covers that case.
 # probe_success{role="dns"} comes from probe_dns_lab (lab name, right IP) and probe_dns_public (forwarding works).
 groups:
@@ -10,8 +10,8 @@ groups:
         for: 2m
         labels: { severity: critical }
         annotations:
-          summary: "Lab DNS (CoreDNS on {{ $labels.host }}) failing — lab names unresolvable; servers are on 8.8.8.8"
-          description: "On .188: `sudo docker ps -a --filter name=coredns`, `dig @192.168.1.188 pve.lab.gothamtechnologies.com`. Redeploy: proxmox/build-scripts/monitoring/5-deploy-dns.sh"
+          summary: "Lab DNS (CoreDNS on {{ $labels.host }}) failing — local names unresolvable; servers are on 8.8.8.8"
+          description: "On .188: `sudo docker ps -a --filter name=coredns`, `dig @192.168.1.188 vm-monitoring-1.gothamtechnologies.com`. Redeploy: proxmox/build-scripts/monitoring/5-deploy-dns.sh"
       - alert: DnsSlow
         expr: avg_over_time(probe_duration_seconds{role="dns"}[5m]) > 0.3
         for: 10m

@@ -10,16 +10,24 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 MON=agamache@192.168.1.188
 
-check() {  # lab name, F16 name, public name
+# A local name hides the public one for every device using .188: refuse any name Route53 (via 8.8.8.8) also answers.
+clash=""
+for n in $(grep -vE '^\s*(#|$)' "$HERE/dns/config/lab.hosts" | awk '{for(i=2;i<=NF;i++) print $i}'); do
+  [ -n "$(dig +short +time=2 +tries=1 "$n" @8.8.8.8 2>/dev/null)" ] && clash="$clash $n"
+done
+[ -z "$clash" ] || { echo "  FAIL these names also exist in public DNS (Route53) — remove them from lab.hosts:$clash"; exit 1; }
+echo "  ok   no lab.hosts name exists in Route53"
+
+check() {  # local-only name, Route53 name (through the forwarder), public name
   local a b c
   for _ in 1 2 3 4 5 6 7 8 9 10; do
-    a=$(dig +short +time=1 +tries=1 pve.lab.gothamtechnologies.com @192.168.1.188 2>/dev/null | head -1) || true
-    [ "$a" = 192.168.1.150 ] && break; sleep 1
+    a=$(dig +short +time=1 +tries=1 vm-monitoring-1.gothamtechnologies.com @192.168.1.188 2>/dev/null | head -1) || true
+    [ "$a" = 192.168.1.188 ] && break; sleep 1
   done
   b=$(dig +short +time=2 +tries=1 monitor.gothamtechnologies.com @192.168.1.188 | head -1)
   c=$(dig +short +time=2 +tries=1 www.google.com @192.168.1.188 | tail -1)
-  printf '  @192.168.1.188  pve.lab -> %-15s monitor. -> %-15s www.google.com -> %s\n' "${a:-FAIL}" "${b:-FAIL}" "${c:-FAIL}"
-  [ "$a" = 192.168.1.150 ] && [ "$b" = 192.168.1.188 ] && [ -n "$c" ]
+  printf '  @192.168.1.188  vm-monitoring-1. -> %-15s monitor. -> %-15s www.google.com -> %s\n' "${a:-FAIL}" "${b:-FAIL}" "${c:-FAIL}"
+  [ "$a" = 192.168.1.188 ] && [ "$b" = 192.168.1.188 ] && [ -n "$c" ]
 }
 
 ssh -o BatchMode=yes "$MON" 'sudo install -d -m 0755 /opt/coredns'

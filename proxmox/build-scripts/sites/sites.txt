@@ -1,0 +1,17 @@
+# Lab sites — one line per name. deploy-sites.sh turns this into BOTH:
+#   - a lab DNS entry   <name>.gothamtechnologies.com -> 192.168.1.189 (the edge proxy)
+#   - a Traefik route   https://<name>.gothamtechnologies.com -> <backend>   (wildcard Let's Encrypt cert)
+# so many names can share one machine on different ports, with no Route53 record and no port in the URL.
+# Local only: works on devices that use 192.168.1.188 for DNS (all lab servers + Andrew's desktop).
+#
+# name          backend                          options (insecure = backend has a self-signed cert)
+# Refused: a name Route53 already has (it would hide the public record), and cap / dionysus / www.
+grafana         http://192.168.1.188:3000
+logs            http://192.168.1.188:5601
+prometheus      http://192.168.1.188:9091
+alerts          http://192.168.1.188:9093
+sonar           http://192.168.1.183:9000
+pve             https://192.168.1.150:8006       insecure
+# example: two apps on one machine, different ports
+#games          http://192.168.1.250:8081
+#chess          http://192.168.1.250:8082
