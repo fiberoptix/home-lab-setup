@@ -11,7 +11,7 @@ groups:
           summary: "PROD endpoint {{ $labels.instance }} failing ({{ $labels.target }})"
           description: "Real path: public DNS -> WAN -> router hairpin -> .184 Traefik. Check `docker ps -a` on .184 first."
       - alert: EndpointDown
-        expr: probe_success{role!="prod"} == 0
+        expr: probe_success{role!~"prod|dns"} == 0     # dns: rules/35-dns.yml
         for: 5m
         labels: { severity: warning }
         annotations:
@@ -33,8 +33,10 @@ groups:
     rules:
       # A stopped container stops being exported, so "last seen" is read over a 24 h window: this fires
       # for a PROD container that vanished in the last day. EndpointDown is the faster, user-facing signal.
+      # max BY (instance, name): a recreated container (deploy, config change) gets a new id, and the OLD id's
+      # series must not look like a vanished container (false alarm on .184 fluent-bit, Dec 11 23:40).
       - alert: ProdContainerGone
-        expr: time() - max_over_time(container_last_seen{role="prod", name!=""}[24h]) > 120
+        expr: time() - max by (instance, name, role) (max_over_time(container_last_seen{role="prod", name!=""}[24h])) > 120
         for: 1m
         labels: { severity: critical }
         annotations:

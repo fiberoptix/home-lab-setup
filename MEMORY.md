@@ -58,6 +58,9 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
   standard|prod|runner|workstation` → weekly `lab-prune.timer` (alert `LabPruneStale`), journald 90 d/1 G, Docker `log-opts` 50m×5
   (applies after the next dockerd restart). OpenSearch ISM `logs-90d`. GitLab registry cleanup (30 d, keep `latest` + 10) + monthly GC.
   ⛔ Never on `.186`/`.201–.205` (script refuses). Traefik access log on `.184` stays **400 d** (Andrew). Backups: keep-last=7 (unchanged).
+- **Log dashboards (OpenSearch, `:5601`) are code: `stack/opensearch/dashboards.py`** — a re-run OVERWRITES UI edits. Global tenant only
+  (private disabled in `stack/opensearch-dashboards/config/`). PVE host ships logs via vendor `fluent-bit` **5.2.1 on apt HOLD** —
+  `proxmox-update.sh` will not move it; upgrade = bump `NATIVE_VER` in `setup_fluentbit.sh --native`. No k8s logs (decision Dec 11).
 - **`onboot` describes the NEXT boot, not now.** `onboot 1`: 180–185, 187, 188. `onboot 0`: 186, 191–193, 201–205 (after a
   host reboot start them by hand; Swarm first for Phase 17). Startup order ≠ readiness.
 - Kernel: host pinned to **`7.0.14-26-pve`** (since Oct 27, 2026; fallbacks `7.0.14-4`, `7.0.6-2`). Test with `--next-boot`.

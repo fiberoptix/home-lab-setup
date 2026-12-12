@@ -1,0 +1,38 @@
+# Phase 23 C — Traefik static config on vm-sso-1. File provider only (no docker.sock mounted).
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint: { to: websecure, scheme: https }
+  websecure:
+    address: ":443"
+  metrics:
+    address: ":8082"
+
+providers:
+  file:
+    filename: /etc/traefik/dynamic.yml
+    watch: true
+
+# DNS-01: nothing is exposed to the internet; Let's Encrypt only sees a TXT record under _acme-challenge.
+# The IAM user can write nothing else (policy in phases/phase23_alerting_dns_sso.md).
+certificatesResolvers:
+  le:
+    acme:
+      email: andrew.gamache@gmail.com
+      storage: /data/acme.json
+      dnsChallenge:
+        provider: route53
+        resolvers: ["1.1.1.1:53", "8.8.8.8:53"]   # check propagation against public DNS, not the lab CoreDNS
+
+metrics:
+  prometheus:
+    entryPoint: metrics
+ping:
+  entryPoint: metrics
+
+log:
+  level: INFO
+accessLog:
+  format: json

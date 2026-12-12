@@ -29,9 +29,11 @@ STATE=/var/lib/fluent-bit-lab
 EXPORT_DIR=/var/log/lab-export
 OS_HOST=192.168.1.188
 
-ROLE=""; MODE=push; CHECK_ONLY=0; TAILS=(); PULLED=""
+ROLE=""; MODE=push; CHECK_ONLY=0; TAILS=(); PULLED=""; NATIVE=0
+NATIVE_VER=5.2.1   # --native: the vendor .deb (packages.fluentbit.io), pinned + apt-mark hold — for the PVE host (no Docker)
 while [ $# -gt 0 ]; do
     case "$1" in
+        --native) NATIVE=1 ;;
         --role) ROLE="$2"; shift ;;
         --mode) MODE="$2"; shift ;;
         --tail) TAILS+=("$2"); shift ;;
@@ -43,7 +45,8 @@ done
 [ "$EUID" -eq 0 ] || { echo "ERROR: run with sudo"; exit 1; }
 [ -n "$ROLE" ] || { echo "ERROR: --role is required"; exit 1; }
 case "$MODE" in push|export) ;; *) echo "ERROR: --mode push|export"; exit 1 ;; esac
-command -v docker >/dev/null || { echo "ERROR: no docker on this host"; exit 1; }
+[ "$NATIVE" = 1 ] || command -v docker >/dev/null || { echo "ERROR: no docker on this host (use --native)"; exit 1; }
+[ "$NATIVE" = 1 ] && [ "$MODE" != push ] && { echo "ERROR: --native supports --mode push only"; exit 1; }
 
 ok()   { printf '  ok   %s\n' "$*"; }
 need() { printf '  ->   %s\n' "$*"; CHANGES=$((CHANGES+1)); }
@@ -197,6 +200,33 @@ local function docker_meta(id)
   return m
 end
 
+-- Level normalisation: every source maps onto the journald names (crit, err, warning, notice, info, debug)
+-- so ONE `level` filter works for journald, containers and app files alike. Best effort for free text.
+local NORM = { emerg="crit", emergency="crit", alert="crit", crit="crit", critical="crit", fatal="crit", panic="crit",
+               err="err", error="err", eror="err", warn="warning", warning="warning", notice="notice",
+               info="info", information="info", informational="info", debug="debug", trace="debug", dbug="debug" }
+local TOKENS = { "FATAL", "PANIC", "CRITICAL", "CRIT", "ERROR", "ERR", "EROR", "WARNING", "WARN", "NOTICE", "INFO", "DEBUG", "TRACE" }
+
+local function norm(v) if v == nil then return nil end return NORM[string.lower(tostring(v))] end
+
+local function detect_level(r, msg)
+  local l = norm(r.level) or norm(r.severity) or norm(r.lvl)
+  if l then return l end
+  if type(msg) ~= "string" or msg == "" then return nil end
+  local head = string.sub(msg, 1, 200)
+  -- JSON or logfmt inside the text: "level":"warn" / level=error / severity=INFO
+  local v = head:match('"level"%s*:%s*"(%a+)"') or head:match('"severity"%s*:%s*"(%a+)"')
+         or head:match('[%s^]level=(%a+)') or head:match('^level=(%a+)') or head:match('[%s^]lvl=(%a+)')
+  if norm(v) then return norm(v) end
+  -- first standalone level word wins (e.g. "[ERROR]", " WARN ", "INFO:")
+  local up, best, bestpos = string.upper(head), nil, 1e9
+  for _, t in ipairs(TOKENS) do
+    local p = up:find("%f[%a]" .. t .. "%f[%A]")
+    if p and p < bestpos then best, bestpos = t, p end
+  end
+  return best and norm(best) or nil
+end
+
 function enrich(tag, ts, r)
   if string.sub(tag, 1, 7) == "pulled." then return 0, ts, r end   -- enriched on the DMZ host
   r.host = HOST; r.role = ROLE
@@ -210,17 +240,42 @@ function enrich(tag, ts, r)
     local id = tag:match("containers%.(%x+)%.")
     if id then local m = docker_meta(id); r.container = m.name; r.compose_project = m.project end
     if r.container == "fluent-bit" then return -1, ts, r end           -- no feedback loop
+    if r.container and string.sub(r.container, 1, 13) == "p22-validate-" then return -1, ts, r end  -- deploy-time promtool/amtool
     r.source  = "docker"
     r.message = r.log and string.gsub(r.log, "\n$", "") or nil; r.log = nil
+    r.level   = detect_level(r, r.message)
   elseif string.sub(tag, 1, 5) == "file." then
     r.source = string.sub(tag, 6)
     if r.source == "traefik" then
       r.message = string.format("%s %s %s %s", r.RequestMethod or "-", r.RequestHost or "-",
                                 r.RequestPath or "-", tostring(r.DownstreamStatus or "-"))
       r.container = "traefik"
+      local s = tonumber(r.DownstreamStatus) or 0
+      r.level = (s >= 500 and "err") or (s >= 400 and "warning") or "info"
+    else
+      -- app log files (GitLab on .181): JSON lines, svlogd-prefixed JSON, or plain text
+      local raw = r.log
+      if raw then r.log = nil end
+      r.message = r.message or r.msg or r.error or r["exception.message"]
+               or (r.method and r.path and string.format("%s %s %s", r.method, r.path, tostring(r.status or "-")))
+               or (raw and (raw:match('"msg"%s*:%s*"([^"]*)"') or raw)) or nil
+      r.level = detect_level(r, raw or r.message)
+      if r.source == "gitlab-rails" then
+        -- only failures and slow requests (the full request log is ~24 MB/day of 200s)
+        local st, du = tonumber(r.status) or 0, tonumber(r.duration_s) or 0
+        if st < 400 and du < 2 then return -1, ts, r end
+        if not r.level then r.level = (st >= 500 and "err") or (st >= 400 and "warning") or "notice" end
+      elseif r.source == "gitlab-sidekiq" or r.source == "gitlab-gitaly" or r.source == "gitlab-workhorse" then
+        -- warnings and errors only: at INFO these log every job / RPC / request
+        if r.level == nil or r.level == "info" or r.level == "debug" or r.level == "notice" then return -1, ts, r end
+      end
+      r.container = r.source
     end
   end
-  r.index_prefix = "logs-" .. (r.source or "misc")
+  -- index families (1 shard/day each, 90 days on ONE node: keep the count small; default limit 1000 shards/node)
+  local s = r.source or "misc"
+  if s ~= "journal" and s ~= "docker" and s ~= "traefik" then s = "app" end
+  r.index_prefix = "logs-" .. s
   if EXPORT then
     r["@timestamp"] = os.date("!%Y-%m-%dT%H:%M:%S", math.floor(ts)) ..
                       string.format(".%03dZ", math.floor((ts % 1) * 1000))
@@ -235,6 +290,16 @@ EOF
 [ -d "$STATE" ] || { need "create $STATE"; [ "$CHECK_ONLY" -eq 1 ] || install -d -m 0750 "$STATE"; }
 if [ "$MODE" = export ] && [ ! -d "$EXPORT_DIR" ]; then
     need "create $EXPORT_DIR"; [ "$CHECK_ONLY" -eq 1 ] || install -d -m 0755 "$EXPORT_DIR"
+fi
+if [ "$NATIVE" = 1 ]; then
+    # same config, host paths instead of the container's /lab /state, and no Docker input (none on this host)
+    CONF=$(printf '%s' "$CONF" | ETC="$ETC" STATE="$STATE" python3 -c '
+import os, re, sys
+s = sys.stdin.read()
+s = re.sub(r"\n\[INPUT\]\n    Name              tail\n    Tag               docker\.\*\n(    .*\n)*?    storage\.type      filesystem\n", "\n", s)
+s = s.replace("/lab/", os.environ["ETC"] + "/").replace("/state/", os.environ["STATE"] + "/")
+sys.stdout.write(s)')
+    LUA=${LUA//\/var\/lib\/docker\/containers\//\/nonexistent\/}
 fi
 put() { # name content
     if [ -f "$ETC/$1" ] && [ "$(cat "$ETC/$1")" = "$2" ]; then ok "$ETC/$1 current"; else
@@ -251,6 +316,46 @@ if [ "$MODE" = export ]; then
     else need "write /etc/logrotate.d/lab-export"; [ "$CHECK_ONLY" -eq 1 ] || printf '%s\n' "$LR" > /etc/logrotate.d/lab-export; fi
 fi
 
+# ---------------------------------------------------------------- native (PVE host): vendor .deb + systemd drop-in
+if [ "$NATIVE" = 1 ]; then
+    if [ "$(dpkg-query -W -f='${Version}' fluent-bit 2>/dev/null)" = "$NATIVE_VER" ]; then ok "fluent-bit $NATIVE_VER (deb)"
+    else
+        need "install fluent-bit $NATIVE_VER from packages.fluentbit.io (pinned + held)"
+        if [ "$CHECK_ONLY" -eq 0 ]; then
+            . /etc/os-release
+            install -d -m 0755 /etc/apt/keyrings
+            curl -fsSL https://packages.fluentbit.io/fluentbit.key | gpg --dearmor --yes -o /etc/apt/keyrings/fluentbit.gpg
+            echo "deb [signed-by=/etc/apt/keyrings/fluentbit.gpg] https://packages.fluentbit.io/debian/$VERSION_CODENAME $VERSION_CODENAME main" \
+                > /etc/apt/sources.list.d/fluent-bit.list
+            apt-get update -qq -o Dir::Etc::sourcelist=sources.list.d/fluent-bit.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "fluent-bit=$NATIVE_VER" >/dev/null
+            apt-mark hold fluent-bit >/dev/null
+        fi
+    fi
+    ENVF=$(printf 'LAB_HOST=%s\nLAB_ROLE=%s\nLAB_EXPORT=0\nOS_PASSWORD=%s\n' "$HOST" "$ROLE" "$(cat "$ETC/opensearch_password")")
+    if [ -f "$ETC/env" ] && [ "$(cat "$ETC/env")" = "$ENVF" ]; then ok "$ETC/env current"
+    else need "write $ETC/env (0600)"; [ "$CHECK_ONLY" -eq 1 ] || { umask 077; printf '%s\n' "$ENVF" > "$ETC/env"; }; fi
+    DROP=$(printf '%s\n' '# Managed by setup_fluentbit.sh --native (Phase 22)' '[Service]' "EnvironmentFile=$ETC/env" 'ExecStart=' \
+        "ExecStart=/opt/fluent-bit/bin/fluent-bit -c $ETC/fluent-bit.conf")
+    D=/etc/systemd/system/fluent-bit.service.d/lab.conf
+    if [ -f "$D" ] && [ "$(cat "$D")" = "$DROP" ]; then ok "$D current"
+    else need "write $D"; [ "$CHECK_ONLY" -eq 1 ] || { install -d "$(dirname "$D")"; printf '%s\n' "$DROP" > "$D"; }; fi
+    if [ "$CHECK_ONLY" -eq 0 ]; then
+        systemctl daemon-reload
+        systemctl enable --quiet fluent-bit
+        [ "$CHANGES" -gt 0 ] && systemctl restart fluent-bit
+        systemctl is-active --quiet fluent-bit || systemctl start fluent-bit
+        sleep 8
+        systemctl is-active --quiet fluent-bit || { journalctl -u fluent-bit -n 20 --no-pager; die "fluent-bit not running"; }
+        ERRS=$(journalctl -u fluent-bit --since -1min --no-pager 2>/dev/null | grep -cE '\[error\]|\[ warn\].*(fail|denied|401|403)' || true)
+        [ "$ERRS" -eq 0 ] && ok "running, no errors in its log" || printf '  warn %s error lines (journalctl -u fluent-bit)\n' "$ERRS"
+        P=$(curl -fs http://127.0.0.1:2020/api/v2/metrics/prometheus | awk '/^fluentbit_output_proc_records_total/{s+=$2} END{print s+0}')
+        ok "records delivered to OpenSearch so far: $P"
+    fi
+    echo "== $CHANGES change(s)$([ "$CHECK_ONLY" -eq 1 ] && echo ' needed (--check: nothing done)') =="
+    exit 0
+fi
+
 # ---------------------------------------------------------------- container
 RUN=( --name "$NAME" --restart always --detach
       --env LAB_HOST="$HOST" --env LAB_ROLE="$ROLE" --env LAB_EXPORT="$([ "$MODE" = export ] && echo 1 || echo 0)"
@@ -258,7 +363,8 @@ RUN=( --name "$NAME" --restart always --detach
       --volume /var/lib/docker/containers:/var/lib/docker/containers:ro
       --volume "$ETC":/lab:ro --volume "$STATE":/state
       --log-opt max-size=10m --log-opt max-file=3 )
-for t in "${TAILS[@]}"; do g=${t#*=}; d=$(dirname "$g"); RUN+=( --volume "$d:$d:ro" ); done
+declare -A MOUNTED=()   # two tails in one directory = ONE mount (docker rejects duplicate mount points)
+for t in "${TAILS[@]}"; do g=${t#*=}; d=$(dirname "$g"); [ -n "${MOUNTED[$d]:-}" ] && continue; MOUNTED[$d]=1; RUN+=( --volume "$d:$d:ro" ); done
 [ -n "$PULLED" ] && RUN+=( --volume "$PULLED:/pulled:ro" )
 if [ "$MODE" = push ]; then
     RUN+=( --publish 2020:2020 )

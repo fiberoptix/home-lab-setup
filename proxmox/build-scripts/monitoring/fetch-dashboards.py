@@ -20,6 +20,7 @@ PINNED = [
     (17346, 9, "services", "traefik.json", "lab-traefik"),
     (13659, 1, "endpoints", "blackbox-http.json", "lab-blackbox"),
     (9578, 4, "meta", "alertmanager.json", "lab-alertmanager"),
+    (14981, 2, "services", "coredns.json", "lab-coredns"),             # Phase 23 B
 ]
 
 # Customisation for THIS lab, found by opening every dashboard on Dec 11 2026 and reading each panel.
@@ -28,9 +29,23 @@ DROP = {
     "lab-proxmox": [r"^LXC guests"],                       # no LXC containers on this host
     "lab-cadvisor": [r"^container_cpu_cfs_"],             # CFS throttling exists only with CPU limits; none set
 }
+# DROP_EXPR: individual queries that can never have data (the panel goes too if none are left).
+DROP_EXPR = {
+    "lab-coredns": [r"dnssec|_do_requests"],              # DNSSEC not enabled in the Corefile
+}
+# EXPR_SUB: metrics renamed since the dashboard was published. CoreDNS 1.11 moved forward_* to proxy_*{proxy_name}.
+_FWD = 'proxy_name="forward",'
+EXPR_SUB = {
+    "lab-coredns": [
+        (r"coredns_forward_requests_total\{", "coredns_proxy_request_duration_seconds_count{" + _FWD),
+        (r"coredns_forward_responses_total\{", "coredns_proxy_request_duration_seconds_count{" + _FWD),
+        (r"coredns_forward_request_duration_seconds_bucket\{", "coredns_proxy_request_duration_seconds_bucket{" + _FWD),
+        (r"coredns_forward_conn_cache_hits_total\{", "coredns_proxy_conn_cache_hits_total{" + _FWD),
+    ],
+}
 NOVALUE = {
     "lab-traefik": {r"^5xx over|^Other codes over|^Requests Size": "none in window"},
-    "lab-alertmanager": {r"^Notification|^Received alerts": "none sent - receivers routed to null (Phase 22)"},
+    "lab-alertmanager": {r"^Notification|^Received alerts": "none in window"},
 }
 
 PROM = {"type": "prometheus", "uid": "prometheus"}
@@ -62,6 +77,15 @@ def tailor(panels, uid, log):
         if any(re.search(rx, title) for rx in DROP.get(uid, [])):
             log.append(f"drop '{title}'")
             continue
+        if pnl.get("targets") and (DROP_EXPR.get(uid) or EXPR_SUB.get(uid)):
+            tg = [t for t in pnl["targets"] if not any(re.search(rx, t.get("expr", "")) for rx in DROP_EXPR.get(uid, []))]
+            if not tg:
+                log.append(f"drop '{title}'")
+                continue
+            for t in tg:
+                for rx, rep in EXPR_SUB.get(uid, []):
+                    t["expr"] = re.sub(rx, rep, t.get("expr", ""))
+            pnl["targets"] = tg
         for rx, text in NOVALUE.get(uid, {}).items():
             if re.search(rx, title):
                 pnl.setdefault("fieldConfig", {}).setdefault("defaults", {})["noValue"] = text

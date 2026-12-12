@@ -1,0 +1,21 @@
+# Phase 23 B — lab DNS (CoreDNS), identical on .188 (Z6) and .195 (Z8). The router hands out .188, .195, 8.8.8.8.
+# Answers ONLY the names in lab.hosts; everything else is forwarded (fallthrough) — this server is NOT authoritative for
+# gothamtechnologies.com, so no public record can be black-holed by a missing line here.
+.:53 {
+    errors
+    hosts /etc/coredns/lab.hosts {
+        ttl 60
+        reload 15s
+        fallthrough
+    }
+    forward . 8.8.8.8 1.1.1.1 8.8.4.4 {
+        policy sequential
+        health_check 5s
+    }
+    cache 300 {
+        denial 30
+    }
+    prometheus :9153
+    loop
+    reload 30s
+}

@@ -19,6 +19,7 @@ DEST=/opt/monitoring
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PROM_IMG=prom/prometheus:v3.17.0
 AM_IMG=prom/alertmanager:v0.35.1
+BB_IMG=prom/blackbox-exporter:v0.30.0
 
 CHECK_ONLY=0
 [ "${1:-}" = "--check" ] && CHECK_ONLY=1
@@ -49,6 +50,8 @@ vm "sudo sh -c '
   [ -e $DEST/secrets/alertmanager/telegram_chat_id ] || printf 0 > $DEST/secrets/alertmanager/telegram_chat_id
   chmod 600 $DEST/secrets/*.env $DEST/secrets/*_password $DEST/secrets/alertmanager/*
   chown 472:0 $DEST/secrets/grafana_admin_password          # grafana runs as uid 472
+  f=$DEST/secrets/grafana_oauth_client_secret               # written by sso/3-configure-realm.sh; empty = SSO button fails, local login fine
+  [ -e \$f ] || : > \$f; chown 472:0 \$f; chmod 600 \$f
   chown 65534:65534 $DEST/secrets/alertmanager $DEST/secrets/alertmanager/*   # alertmanager runs as nobody
   chmod 700 $DEST/secrets/alertmanager
   [ -L $TARGET/secrets ] || [ -e $TARGET/secrets ] || ln -s $DEST/secrets $TARGET/secrets
@@ -56,13 +59,15 @@ vm "sudo sh -c '
 ok "secrets present; alertmanager placeholders in place"
 
 say "VALIDATE"
-vm "docker run --rm --entrypoint promtool -v $TARGET/prometheus:/etc/prometheus:ro $PROM_IMG check config /etc/prometheus/prometheus.yml" \
+vm "docker run --rm --name p22-validate-promtool --entrypoint promtool -v $TARGET/prometheus:/etc/prometheus:ro $PROM_IMG check config /etc/prometheus/prometheus.yml" \
     | sed 's/^/  /' || die "promtool check config"
 ls "$HERE/stack/prometheus/tests/"*.yml >/dev/null 2>&1 && \
-  { vm "docker run --rm --entrypoint sh -v $TARGET/prometheus:/etc/prometheus:ro -w /etc/prometheus $PROM_IMG -c 'promtool test rules tests/*.yml'" \
+  { vm "docker run --rm --name p22-validate-ruletest --entrypoint sh -v $TARGET/prometheus:/etc/prometheus:ro -w /etc/prometheus $PROM_IMG -c 'promtool test rules tests/*.yml'" \
     | sed 's/^/  /' || die "promtool test rules"; }
-vm "docker run --rm --entrypoint amtool -v $TARGET/alertmanager:/etc/alertmanager:ro -v $DEST/secrets/alertmanager:/etc/alertmanager-secrets:ro $AM_IMG check-config /etc/alertmanager/alertmanager.yml" \
+vm "docker run --rm --name p22-validate-amtool --entrypoint amtool -v $TARGET/alertmanager:/etc/alertmanager:ro -v $DEST/secrets/alertmanager:/etc/alertmanager-secrets:ro $AM_IMG check-config /etc/alertmanager/alertmanager.yml" \
     | sed 's/^/  /' || die "amtool check-config"
+vm "docker run --rm --name p22-validate-blackbox -v $TARGET/blackbox:/etc/blackbox:ro $BB_IMG --config.file=/etc/blackbox/blackbox.yml --config.check" 2>&1 \
+    | sed 's/^/  /'; [ "${PIPESTATUS[0]}" -eq 0 ] || die "blackbox --config.check"
 # sudo: compose reads env_file secrets/pve.env (root 0600) on the client side
 vm "cd $TARGET && sudo docker compose config --quiet" || die "docker compose config"
 ok "compose file valid"
@@ -75,7 +80,8 @@ fi
 say "UP"
 vm "cd $DEST && sudo docker compose pull -q && sudo docker compose up -d --remove-orphans" 2>&1 | sed 's/^/  /'
 # file_sd and rules are re-read on reload; compose only recreates a container whose definition changed
-vm "curl -fsS -X POST http://localhost:9091/-/reload && curl -fsS -X POST http://localhost:9093/-/reload" && did "prometheus + alertmanager reloaded"
+vm "curl -fsS -X POST http://localhost:9091/-/reload && curl -fsS -X POST http://localhost:9093/-/reload && sudo docker kill -s HUP blackbox >/dev/null" \
+  && did "prometheus + alertmanager + blackbox reloaded"
 
 say "VERIFY"
 sleep 5

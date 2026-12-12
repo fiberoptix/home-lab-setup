@@ -1,0 +1,6 @@
+# Phase 23 B — the two CoreDNS instances the router hands out (with 8.8.8.8 as the 3rd resolver).
+# Probed by probe_dns_lab AND probe_dns_public (rules/35-dns.yml).
+- targets: ["192.168.1.188:53"]
+  labels: { name: dns1, role: dns, tier: critical, host: vm-monitoring-1 }
+- targets: ["192.168.1.195:53"]
+  labels: { name: dns2, role: dns, tier: critical, host: VM-UBUNTU-01 }

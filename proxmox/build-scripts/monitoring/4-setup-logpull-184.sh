@@ -33,6 +33,9 @@ install -d -m 0700 -o logpull -g logpull /var/lib/logpull/.ssh
 LINE='restrict,command="/usr/bin/rrsync -ro /var/log/lab-export/" $PUB'
 printf '%s\n' "\$LINE" > /var/lib/logpull/.ssh/authorized_keys
 chown logpull:logpull /var/lib/logpull/.ssh/authorized_keys; chmod 600 /var/lib/logpull/.ssh/authorized_keys
+# Linger: keep logpull's systemd user manager running. Without it EVERY 60-s pull started + stopped user@995.service
+# (~100 journal lines per pull, ~190k/day — half the lab's log volume, measured Dec 11). Undo: loginctl disable-linger logpull
+loginctl enable-linger logpull
 echo "  logpull: \$(id logpull), key restricted to rrsync -ro /var/log/lab-export/"
 EOF
 

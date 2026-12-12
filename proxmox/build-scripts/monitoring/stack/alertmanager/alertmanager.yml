@@ -1,17 +1,10 @@
-# Phase 22 — Alertmanager on vm-monitoring-1.
-# 🚨 NOTHING IS SENT: every route ends at "null" (Andrew, Dec 11 2026: integrate email + Telegram, don't enable yet).
-# Secrets are files under /etc/alertmanager-secrets (host: /opt/monitoring/secrets/alertmanager, 0600, never in git).
-#
-# TO ENABLE (later): put the real values in the three secret files, then replace the `routes:` block with
-#     routes:
-#       - matchers: [ alertname = "Watchdog" ]
-#         receiver: "null"            # -> the dead-man heartbeat receiver once one exists
-#       - matchers: [ severity = "critical" ]
-#         receiver: email-and-telegram
-#       - matchers: [ severity = "warning" ]
-#         receiver: email-gmail
-# and run: docker exec alertmanager amtool check-config /etc/alertmanager/alertmanager.yml
-#          curl -X POST http://localhost:9093/-/reload
+# Phase 22/23 — Alertmanager on vm-monitoring-1.
+# ✅ ENABLED Dec 11, 2026 (Phase 23 A, Andrew): critical -> Telegram channel GothamLabAlerts + email; warning -> email;
+#    info/none -> nothing; Watchdog -> healthchecks.io every minute (dead-man switch OFF the Z6: it alerts Andrew itself
+#    when the pings stop — the monitor runs on the host it watches).
+# Secrets are files under /etc/alertmanager-secrets (host: /opt/monitoring/secrets/alertmanager, 0600, never in git):
+#   smtp_password · telegram_bot_token · telegram_chat_id · healthchecks_url
+# Validate: docker exec alertmanager amtool check-config /etc/alertmanager/alertmanager.yml
 
 global:
   resolve_timeout: 5m
@@ -30,7 +23,16 @@ route:
   repeat_interval: 4h
   routes:
     - matchers: [ alertname = "Watchdog" ]
-      receiver: "null"
+      receiver: deadman
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 1m
+    - matchers: [ severity = "critical" ]
+      receiver: email-and-telegram
+      repeat_interval: 1h
+    - matchers: [ severity = "warning" ]
+      receiver: email-gmail
+      repeat_interval: 12h
 
 inhibit_rules:
   # a critical alert silences the matching warning for the same thing
@@ -44,6 +46,11 @@ inhibit_rules:
 
 receivers:
   - name: "null"
+
+  - name: deadman
+    webhook_configs:
+      - url_file: /etc/alertmanager-secrets/healthchecks_url
+        send_resolved: false
 
   - name: email-gmail
     email_configs:

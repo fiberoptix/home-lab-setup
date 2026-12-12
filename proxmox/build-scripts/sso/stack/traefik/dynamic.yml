@@ -1,0 +1,19 @@
+# Phase 23 C — routes (re-read on change).
+http:
+  routers:
+    keycloak:
+      rule: Host(`sso.gothamtechnologies.com`)
+      entryPoints: [websecure]
+      service: keycloak
+      tls:
+        certResolver: le
+  services:
+    keycloak:
+      loadBalancer:
+        servers:
+          - url: http://keycloak:8080
+
+tls:
+  options:
+    default:
+      minVersion: VersionTLS12

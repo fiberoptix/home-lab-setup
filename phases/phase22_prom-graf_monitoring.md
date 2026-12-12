@@ -104,6 +104,43 @@ Agent cost on a 2-vCPU Swarm node: node_exporter 23 MB, cAdvisor 83 MB, Fluent B
 
 ---
 
+## 📊 OPENSEARCH DASHBOARDS (Dec 11, 2026, 18:35–19:00) — 12 log dashboards
+
+🙋 *"Create dashboards for all logical things … PVE, VMs, clusters, each application … click anything I want to investigate and
+search for log levels or specific strings."* Decisions (AskQuestion): PVE logs via the vendor `.deb` (pinned + held); **no k8s logs**
+(CKA + `.186` stay agentless; `.187` not wired) → no Kubernetes dashboard; GitLab app logs (warn+ / failures only); level detection on.
+
+**Where:** http://192.168.1.188:5601 → lands on **Lab Logs — Overview** (`defaultRoute`); portal button links there too. Code:
+`stack/opensearch/dashboards.py` (fixed ids, `_bulk_create?overwrite=true` — ⛔ **edit the script, not the UI**; a re-run
+overwrites UI edits). Dashboards: Overview · Hosts & VMs (journald: failed units, SSH, kernel/OOM) · PVE host · Docker Swarm ·
+Capricorn · Dionysus · PROD edge (Traefik: status, routers, client IPs, paths, slowest, 4xx/5xx, > 1 s) · Matomo · GitLab + runner ·
+SonarQube · Jenkins · Monitoring. Same frame on each: nav bar to all 12, dropdowns (host, environment=`role`, source, container,
+unit, level), counts (lines / errors / warnings), volume by level, share by level; then its own panels; then saved searches.
+Clicking any slice / bar / row filters the page; search bar = DQL (`level:err`, `message:timeout`, `container:capricorn* and level:(err or warning)`).
+✅ All 12 opened in the browser: **0 panel errors**; the only empty panels were honest (no errors in Capricorn/Dionysus/Matomo in 24 h;
+`jenkins.service` wrote nothing to the journal today — `journalctl -u jenkins` agrees).
+
+**Changes it needed:**
+- **Fluent Bit `lab.lua`:** `level` for EVERY source (journald PRIORITY; container text: JSON/logfmt `level=` / first standalone
+  `ERROR|WARN|INFO…` word; Traefik 5xx=err 4xx=warning; GitLab JSON `severity`/`level`) → one level filter works everywhere.
+  Unit-tested with 10 dummy records (incl. the trap `INFO: no errors found` → info; Sidekiq INFO + Rails 200 dropped).
+  Index families kept to 4 (`logs-journal|docker|traefik|app-*`): 1 shard/day × 90 d on ONE node vs the 1000-shard default.
+- **GitLab app logs** on `.181` (`--tail` ×7 → `logs-app-*`): Rails only 4xx/5xx or > 2 s, exceptions, Sidekiq/Gitaly/Workhorse
+  only warning+, registry (svlogd-prefixed JSON parsed), nginx errors. (Full INFO would be ~120 MB/day — more than the rest of the lab.)
+- **PVE host logs:** `setup_fluentbit.sh --native` — vendor `fluent-bit` 5.2.1 from packages.fluentbit.io (trixie), `apt-mark hold`,
+  systemd drop-in, same config with host paths, no Docker input; `host.fw` + `.188 → 2020`; Prometheus job `fluentbit` now 11/11.
+- **OSD tenants:** objects live in the Global tenant; the browser landed in admin's Private tenant ("create an index pattern").
+  The image only maps a fixed env list, so `stack/opensearch-dashboards/config/` (directory mount) now sets
+  `tenants.enable_private: false`, `preferred: [Global]`.
+- **D1 `.184` journal noise: 7,993 lines/h** — ~100 per 60-s log pull (systemd started + stopped `user@995` for `logpull` each time).
+  `loginctl enable-linger logpull` → ~1,480/h in the first 5 min and falling (in `4-setup-logpull-184.sh`).
+- **D2 `ProdContainerGone` false alarm** on the recreated `.184` fluent-bit: the rule kept per-container-ID series, so the OLD id
+  looked "gone" (would fire on every PROD deploy). Now `max by (instance, name, role)`; unit test added (recreated = silent,
+  removed = fires). The test gate caught my own wrong expected string first — nothing deployed until it passed.
+- Deploy-time `promtool`/`amtool` containers are named `p22-validate-*` and dropped by `lab.lua` (were random names in logs).
+
+---
+
 ## 🧹 RETENTION (Dec 11, 2026, 17:55–18:30) — audit → 7 decisions → built
 
 🙋 *"SonarQube is a problem … audit everything and tell me where we can add retention rules and pruning jobs … 90 days of logs

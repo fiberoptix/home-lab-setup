@@ -94,6 +94,14 @@ scrape_configs:
     static_configs:
       - targets: ["192.168.1.184:8080"]
         labels: { instance: vm-www-1, role: prod, tier: critical }
+      - targets: ["192.168.1.189:8082"]
+        labels: { instance: vm-sso-1, role: infra, tier: critical }
+
+  # ── Keycloak management interface (:9000, health + metrics only) — Phase 23 C ─
+  - job_name: keycloak
+    static_configs:
+      - targets: ["192.168.1.189:9000"]
+        labels: { instance: vm-sso-1, role: infra, tier: critical }
 
   # ── Fluent Bit log shippers (setup_fluentbit.sh --mode push publishes :2020) ─
   # .184 is export mode (--network none): it is watched through LogPullStale instead.
@@ -141,3 +149,23 @@ scrape_configs:
     file_sd_configs:
       - files: ["/etc/prometheus/targets/probe_tcp.yml"]
     relabel_configs: *probe_relabel
+
+  # ── lab DNS (Phase 23 B): CoreDNS on .188 + .195 ─────────────
+  - job_name: probe_dns_lab
+    metrics_path: /probe
+    params: { module: [dns_lab] }
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/probe_dns.yml"]
+    relabel_configs: *probe_relabel
+  - job_name: probe_dns_public
+    metrics_path: /probe
+    params: { module: [dns_public] }
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/probe_dns.yml"]
+    relabel_configs: *probe_relabel
+  - job_name: coredns
+    static_configs:
+      - targets: ["192.168.1.188:9153"]
+        labels: { instance: dns1, role: dns, tier: critical }
+      - targets: ["192.168.1.195:9153"]
+        labels: { instance: dns2, role: dns, tier: critical }

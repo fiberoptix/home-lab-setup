@@ -692,7 +692,7 @@
       "type": "row",
       "fieldConfig": {
         "defaults": {
-          "noValue": "none sent - receivers routed to null (Phase 22)"
+          "noValue": "none in window"
         }
       }
     },
@@ -809,7 +809,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "noValue": "none sent - receivers routed to null (Phase 22)"
+          "noValue": "none in window"
         }
       }
     },
@@ -928,7 +928,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "noValue": "none sent - receivers routed to null (Phase 22)"
+          "noValue": "none in window"
         }
       }
     },
@@ -1148,7 +1148,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "noValue": "none sent - receivers routed to null (Phase 22)"
+          "noValue": "none in window"
         }
       }
     },

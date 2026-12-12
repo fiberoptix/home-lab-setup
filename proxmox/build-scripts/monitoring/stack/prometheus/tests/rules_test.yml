@@ -4,10 +4,56 @@ rule_files:
   - ../rules/10-hosts.yml
   - ../rules/20-pve-storage.yml
   - ../rules/30-endpoints.yml
+  - ../rules/35-dns.yml
 
 evaluation_interval: 1m
 
 tests:
+  # Phase 23 B drill: dns2 (.195) stopped, dns1 fine -> one WARNING for dns2, no critical, no generic EndpointDown.
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="probe_dns_lab",instance="dns1",role="dns",tier="critical",host="vm-monitoring-1"}'
+        values: '1x8'
+      - series: 'probe_success{job="probe_dns_public",instance="dns1",role="dns",tier="critical",host="vm-monitoring-1"}'
+        values: '1x8'
+      - series: 'probe_success{job="probe_dns_lab",instance="dns2",role="dns",tier="critical",host="VM-UBUNTU-01"}'
+        values: '1 0 0 0 0 0 0 0 0'
+      - series: 'probe_success{job="probe_dns_public",instance="dns2",role="dns",tier="critical",host="VM-UBUNTU-01"}'
+        values: '1 0 0 0 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DnsServerDown
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: dns2, host: VM-UBUNTU-01 }
+            exp_annotations:
+              summary: "DNS dns2 (VM-UBUNTU-01) not answering — the house is on the other server"
+              description: "Check `docker ps -a --filter name=coredns` on the host, then `dig @<ip> monitor.gothamtechnologies.com`. Redeploy: proxmox/build-scripts/monitoring/5-deploy-dns.sh"
+      - eval_time: 5m
+        alertname: DnsAllLocalDown
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: EndpointDown
+        exp_alerts: []
+
+  # Both down -> ONE critical, and the per-server warnings stay quiet (no triple page).
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="probe_dns_lab",instance="dns1",role="dns",tier="critical",host="vm-monitoring-1"}'
+        values: '1 0 0 0 0 0 0 0 0'
+      - series: 'probe_success{job="probe_dns_lab",instance="dns2",role="dns",tier="critical",host="VM-UBUNTU-01"}'
+        values: '1 0 0 0 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DnsAllLocalDown
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "BOTH lab DNS servers failing — lab names (monitor., gitlab., *.lab.) unresolvable; internet still works via 8.8.8.8"
+              description: "Devices fall back to 8.8.8.8 after a 1-5 s timeout on every new lookup. Check coredns on .188 and .195; redeploy with 5-deploy-dns.sh"
+      - eval_time: 5m
+        alertname: DnsServerDown
+        exp_alerts: []
+
   # F1: Traefik down -> the public site probe fails. Must be CRITICAL within 2 min.
   - interval: 1m
     input_series:
@@ -61,6 +107,23 @@ tests:
       - eval_time: 12m
         alertname: HostDiskSpaceCritical
         exp_alerts: []
+
+  # A recreated PROD container (new id, same name) must NOT fire; a container that is really gone must.
+  - interval: 1m
+    input_series:
+      - series: 'container_last_seen{job="cadvisor",instance="vm-www-1",role="prod",tier="critical",name="fluent-bit",id="/old"}'
+        values: '60 120 180 _ _ _ _ _ _ _'
+      - series: 'container_last_seen{job="cadvisor",instance="vm-www-1",role="prod",tier="critical",name="fluent-bit",id="/new"}'
+        values: '_ _ _ 240 300 360 420 480 540 600'
+      - series: 'container_last_seen{job="cadvisor",instance="vm-www-1",role="prod",tier="critical",name="splash",id="/s"}'
+        values: '60 120 180 _ _ _ _ _ _ _'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: ProdContainerGone
+        exp_alerts:
+          - exp_labels: { severity: critical, instance: vm-www-1, name: splash, role: prod }
+            exp_annotations:
+              summary: "vm-www-1: container splash not seen for 6m 0s"
 
   # Thin pool past the STOP line -> critical after 5 min; the 70 % warning needs 15 min.
   - interval: 1m

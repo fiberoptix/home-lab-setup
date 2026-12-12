@@ -1,0 +1,38 @@
+# Phase 23 B — names CoreDNS answers itself. Baked into the image: edit here, then run 5-deploy-dns.sh
+# (rebuilds and recreates one server at a time; the other keeps answering).
+# Everything NOT listed is forwarded to 8.8.8.8 / 1.1.1.1.
+#
+# ⛔ Do NOT add cap. / dionysus. / www.gothamtechnologies.com: answered privately they would send home devices straight
+#    to .184, Traefik would log a LAN IP instead of the WAN IP, and Matomo (which excludes Andrew's visits by WAN IP)
+#    would start counting him. They stay public (router hairpin), as today.
+
+# Public names pointing at private IPs — the Fios router's DNS drops these (phase22 F16); answered locally instead.
+192.168.1.188  monitor.gothamtechnologies.com
+192.168.1.187  rancher.gothamtechnologies.com hello-rancher.gothamtechnologies.com
+192.168.1.181  gitlab.gothamtechnologies.com
+192.168.1.189  sso.gothamtechnologies.com
+
+# lab.gothamtechnologies.com — internal only, never in Route53. Short name first, VM name second.
+192.168.1.120  nas.lab.gothamtechnologies.com
+192.168.1.150  pve.lab.gothamtechnologies.com proxmox.lab.gothamtechnologies.com
+192.168.1.180  qa.lab.gothamtechnologies.com vm-docker-qa-1.lab.gothamtechnologies.com
+192.168.1.181  gitlab.lab.gothamtechnologies.com vm-gitlab-1.lab.gothamtechnologies.com
+192.168.1.182  runner.lab.gothamtechnologies.com vm-gitrun-1.lab.gothamtechnologies.com
+192.168.1.183  sonar.lab.gothamtechnologies.com vm-sonarqube-1.lab.gothamtechnologies.com
+192.168.1.184  www.lab.gothamtechnologies.com vm-www-1.lab.gothamtechnologies.com matomo.lab.gothamtechnologies.com
+192.168.1.185  jenkins.lab.gothamtechnologies.com vm-jenkins-1.lab.gothamtechnologies.com
+192.168.1.186  k3s-redpanda.lab.gothamtechnologies.com vm-k8-redpanda-1.lab.gothamtechnologies.com
+192.168.1.187  rancher.lab.gothamtechnologies.com vm-k3s-rancher-1.lab.gothamtechnologies.com
+192.168.1.188  monitor.lab.gothamtechnologies.com vm-monitoring-1.lab.gothamtechnologies.com grafana.lab.gothamtechnologies.com logs.lab.gothamtechnologies.com prometheus.lab.gothamtechnologies.com alertmanager.lab.gothamtechnologies.com
+192.168.1.188  dns1.lab.gothamtechnologies.com
+192.168.1.189  sso.lab.gothamtechnologies.com vm-sso-1.lab.gothamtechnologies.com
+192.168.1.191  swarm-1.lab.gothamtechnologies.com docker-swarm-1.lab.gothamtechnologies.com
+192.168.1.192  swarm-2.lab.gothamtechnologies.com docker-swarm-2.lab.gothamtechnologies.com
+192.168.1.193  swarm-3.lab.gothamtechnologies.com docker-swarm-3.lab.gothamtechnologies.com
+192.168.1.195  dev.lab.gothamtechnologies.com dns2.lab.gothamtechnologies.com
+192.168.1.201  cka-control-1.lab.gothamtechnologies.com vm-k8s-cka-control-1.lab.gothamtechnologies.com
+192.168.1.202  cka-control-2.lab.gothamtechnologies.com vm-k8s-cka-control-2.lab.gothamtechnologies.com
+192.168.1.203  cka-control-3.lab.gothamtechnologies.com vm-k8s-cka-control-3.lab.gothamtechnologies.com
+192.168.1.204  cka-worker-1.lab.gothamtechnologies.com vm-k8s-cka-worker-1.lab.gothamtechnologies.com
+192.168.1.205  cka-worker-2.lab.gothamtechnologies.com vm-k8s-cka-worker-2.lab.gothamtechnologies.com
+192.168.1.206  cka-vip.lab.gothamtechnologies.com

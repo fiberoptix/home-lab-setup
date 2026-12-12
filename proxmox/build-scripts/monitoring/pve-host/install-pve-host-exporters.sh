@@ -87,6 +87,7 @@ WANT_FW=$(cat <<EOF
 
 IN ACCEPT -source $MON_IP -p tcp -dport 9100 -log nolog # node_exporter -> Prometheus on vm-monitoring-1
 IN ACCEPT -source $MON_IP -p tcp -dport 9633 -log nolog # smartctl_exporter -> Prometheus on vm-monitoring-1
+IN ACCEPT -source $MON_IP -p tcp -dport 2020 -log nolog # Fluent Bit metrics (native, setup_fluentbit.sh --native) -> Prometheus
 EOF
 )
 if [ -f "$HOSTFW" ] && [ "$(cat "$HOSTFW")" = "$WANT_FW" ]; then ok "host.fw current"; else

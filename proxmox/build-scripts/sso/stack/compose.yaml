@@ -1,0 +1,74 @@
+# Phase 23 C — SSO on vm-sso-1 (.189): Traefik (TLS, Let's Encrypt via Route53 DNS-01) -> Keycloak -> PostgreSQL.
+# https://sso.gothamtechnologies.com  (public Route53 A -> 192.168.1.189: LAN/tailnet only, like gitlab./monitor.)
+# Deploy only with ../2-deploy-keycloak.sh. Secrets live in /opt/sso/secrets (0600, never in git).
+name: sso
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "50m", max-file: "5" }
+
+services:
+  traefik:
+    image: traefik:v3.8.2
+    container_name: traefik
+    restart: always
+    logging: *logging
+    command: ["--configFile=/etc/traefik/traefik.yml"]
+    env_file: ./secrets/aws-acme.env          # AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY of IAM user acme-dns-lab
+    environment:
+      AWS_REGION: us-east-1
+      AWS_HOSTED_ZONE_ID: Z09296022UK9OS9I920TO
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8082:8082"                           # /metrics + /ping (Prometheus on .188)
+    volumes:
+      - ./traefik:/etc/traefik:ro              # a DIRECTORY (phase22 F11)
+      - ./data/traefik:/data                   # acme.json
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping", "--configFile=/etc/traefik/traefik.yml"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      keycloak: { condition: service_started }
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    container_name: keycloak
+    restart: always
+    logging: *logging
+    command: ["start"]
+    env_file: ./secrets/keycloak.env           # KC_DB_PASSWORD, KC_BOOTSTRAP_ADMIN_PASSWORD
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_HOSTNAME: https://sso.gothamtechnologies.com
+      KC_HTTP_ENABLED: "true"                  # plain HTTP only on the compose network; Traefik terminates TLS
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: bootstrap   # temporary; 2-deploy-keycloak.sh creates the permanent master admin
+      JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=50"
+    ports:
+      - "9000:9000"                            # management: /health, /metrics only (no admin API)
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    image: postgres:17.12-alpine
+    container_name: postgres
+    restart: always
+    logging: *logging
+    env_file: ./secrets/postgres.env           # POSTGRES_PASSWORD
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 10

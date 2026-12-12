@@ -1,0 +1,144 @@
+# Phase 23: Alerting ON + local DNS (CoreDNS) + SSO (Keycloak)
+
+**Created:** December 11, 2026 — 7:15 PM EST · **Status:** 🔵 APPROVED 7:30 PM ("go") — A ✅ · B ✅ built (client DNS step pending) · C 🔵 Keycloak live, Grafana on SSO
+
+**Decisions (Andrew, Dec 11):** Q1 dead-man = **healthchecks.io**. Q2 TLS = **Let's Encrypt via Route53 DNS-01** (zone-limited IAM key).
+Q3 DNS clients = **whole house via the router DHCP: `.188`, `.195`, `8.8.8.8`** (Andrew: *"if the local DNS is not working or slow it
+should just use normal google 8.8.8.8 or Verizon"*) + check the router's IPv6 DNS advertisement (it would bypass CoreDNS). Router
+change only AFTER both CoreDNS instances are proven. Consequence accepted: some non-Apple clients may occasionally ask 8.8.8.8 for a
+`*.lab.` name and miss; public names (incl. `monitor.`/`rancher.`) always resolve.
+**Scope:** INFRASTRUCTURE layer. Order is a dependency chain: alerts first (Phase 22 is worthless while every route ends at
+`null`), DNS second (stable names), SSO third (OIDC needs stable names and, for some clients, HTTPS).
+🙋 *"I have $100 in tokens until midnight — what's the best thing we can add?"* → AskQuestion: all three, Keycloak, Telegram.
+
+## A. Alerting ON (~30–45 min)
+- Alertmanager routes: **critical → Telegram + email**, **warning → email**, `info` → nothing, `Watchdog` → dead-man (below).
+  Receivers already defined in `stack/alertmanager/alertmanager.yml`; secrets into `/opt/monitoring/secrets/alertmanager/`.
+- Gmail app password: the PVE relay's (`PASSWORDS.md` → Gmail SMTP Relay) — test that it still works before relying on it.
+- Telegram: bot from @BotFather (Andrew) → token; chat id from `getUpdates` after Andrew messages the bot.
+- **Dead-man switch** (the monitor runs on the host it watches): options in §Q1.
+- Proof: a synthetic critical alert (`amtool alert add`) reaches Telegram + email; resolves; a warning reaches email only;
+  repeat/grouping sane (critical repeat 1 h, warning 4 h; inhibit already in place).
+
+## B. Local DNS — CoreDNS (~1–1.5 h)
+- **Two instances** for redundancy: `.188` (on the Z6) and `.195` (the Z8 — different hardware), CoreDNS container, config in git.
+- **No split-horizon takeover of the public zone** (being authoritative for `gothamtechnologies.com` would black-hole every public
+  record not copied in). Instead the `hosts` plugin with `fallthrough`: answer the lab names, forward everything else to 1.1.1.1/8.8.8.8.
+  - Public names that point at private IPs (the F16 victims): `monitor.`, `rancher.`, `hello-rancher.`, `gitlab.` → answered locally.
+  - New internal zone **`lab.gothamtechnologies.com`**: one name per host (`pve`, `gitlab`, `runner`, `sonar`, `www`, `jenkins`,
+    `k3s-redpanda`, `rancher`, `monitor`, `swarm-1..3`, `cka-control-1..3`, `cka-worker-1..2`, `cka-vip`, `nas`, `dev`) + `sso`.
+  - Metrics (`:9153`) → Prometheus + a probe per instance + alert `DnsDown`.
+- **Lab VMs keep 8.8.8.8** (no fleet change tonight). **The router's DHCP hands out both CoreDNS IPs** to the household — Andrew's
+  change in the router UI; until then a Mac can set them by hand. Rollback = router back to its own DNS.
+- Proof: `dig @.188` / `dig @.195` for lab + public names; `dig @8.8.8.8` unchanged; one instance stopped → the other answers.
+
+## C. SSO — Keycloak (~2–2.5 h)
+- **New VM `vm-sso-1` VMID 189 `.189`** (2 vCPU / 4 GB / 40 GB, `vm-critical`, `onboot 1`) via the Phase 22 provisioning script —
+  identity must not share a fate with the monitoring VM. Keycloak (latest 26.x) + PostgreSQL, compose, config in git.
+- Realm `lab`, user `andrew` (+ MFA optional), groups `lab-admins`, `lab-viewers`. Clients, in order of value / effort:
+  1. **Grafana** (generic OAuth, role from group) 2. **OpenSearch Dashboards** (OIDC in the security plugin) 3. **Proxmox VE**
+  (OpenID realm) 4. **GitLab** (omniauth openid_connect) 5. **Rancher** 6. SonarQube (community: SAML/OIDC plugin) — as time allows.
+- **Every app keeps its local `admin` as break-glass** (a dead Keycloak must not lock you out of the lab).
+- TLS: §Q2.
+- Proof per app: login via Keycloak works, group → role correct, local admin still works, Keycloak stopped → local admin still works.
+
+## Questions for Andrew
+- **Q1 dead-man:** (a) **healthchecks.io** free account — external, also catches a house power/internet loss, notifies by
+  Telegram/email itself; Alertmanager pings it every minute. (b) a small checker on `.195` (Z8) — no account, but dies with the house.
+- **Q2 TLS for SSO:** (a) **Let's Encrypt via Route53 DNS-01** — real trusted certs for internal names (`*.lab.gothamtechnologies.com`)
+  without exposing anything; needs an IAM key limited to that zone. (b) Keycloak over plain HTTP on the LAN (fastest; some clients
+  — GitLab/Rancher — may refuse a non-HTTPS issuer). (c) self-signed CA (every client must trust it).
+- **Q3 router:** can you change the router's DHCP DNS servers tonight (I'll give the two IPs)?
+
+## ✅ A — RESULTS (Dec 11, by ~7:40 PM)
+- `alertmanager.yml` live: `Watchdog` → `deadman` (webhook, `url_file`, every ~1–3 min); `severity=critical` → `email-and-telegram`
+  (repeat 1 h); `severity=warning` → `email-gmail` (repeat 12 h); everything else → `null`.
+- Secrets (0600, never in git) in `/opt/monitoring/secrets/alertmanager/`: `smtp_password` (the PVE Gmail relay app password —
+  SMTP login re-tested OK), `telegram_bot_token` (@GothamLabAlerts_bot), `telegram_chat_id` (channel GothamLabAlerts, bot is admin),
+  `healthchecks_url` (healthchecks.io check). 🙋 Set the HC check to **Period 5 min / Grace 5 min**.
+- Proof: synthetic critical → email + Telegram; synthetic warning → email only; both resolved; `alertmanager_notifications_failed_total` 0.
+
+## ✅ B — RESULTS (Dec 11, ~7:40–8:00 PM)
+**Built:** CoreDNS 1.15.0 on `.188` (dns1, `/opt/coredns`) and `.195` (dns2, run from the repo), `restart: always`, bound to the host
+IP only (`192.168.1.x:53` udp+tcp, `:9153` metrics — systemd-resolved keeps `127.0.0.53`).
+- Files: `proxmox/build-scripts/monitoring/dns/{Corefile→config/,config/lab.hosts,compose.yaml,Dockerfile}` + `5-deploy-dns.sh`.
+- **Config baked into a local image `lab/coredns:1.15.0`** (not bind-mounted): on `.195` the repo is CIFS mounted `nofail` with no
+  ordering against `docker.service` — after a reboot a bind mount would come up empty (or Docker would mkdir under the mountpoint),
+  and a NAS outage would take dns2 with it. Edit `lab.hosts` → run `5-deploy-dns.sh` (rebuild; dns2 only touched after dns1 answers).
+- Corefile: `hosts lab.hosts { fallthrough }` → `forward . 8.8.8.8 1.1.1.1 8.8.4.4 { policy sequential }`, `cache 300 (denial 30)`,
+  `prometheus :9153`, `loop`, `reload`. **Not authoritative** for `gothamtechnologies.com` — unlisted names go to the public DNS.
+- `lab.hosts`: F16 names (`monitor.`→.188, `rancher.`/`hello-rancher.`→.187, `gitlab.`→.181) + `*.lab.gothamtechnologies.com`
+  (short name + VM name per host, `.120`–`.206`, `sso.`→.189 ahead of Part C). **`cap.`/`dionysus.`/`www.` deliberately NOT listed**
+  (LAN answer → Traefik logs a LAN IP → Matomo's WAN-IP exclusion of Andrew breaks).
+
+**Proven:**
+| Test | dns1 .188 | dns2 .195 |
+|---|---|---|
+| `pve.lab` / `monitor.` / `www.google.com` | .150 / .188 / public | .150 / .188 / public |
+| `cap.` = public answer (bullpup.ddns.net → 108.6.178.182) | ✅ | ✅ |
+| unknown `nosuch.lab.` → NXDOMAIN · PTR `.181` · TCP · AAAA | ✅ | ✅ |
+| reached from another LAN host (.180) | ✅ | ✅ |
+| cached lookup | 0 ms | 0 ms |
+- **Failover drill** (glibc client, resolvers `.195, .188, 8.8.8.8`, `timeout:1`): both up ✅ · .195 stopped → lab + public ✅ ·
+  both stopped → public ✅ via 8.8.8.8, lab names fail (expected) · restored ✅.
+- **Monitoring:** jobs `probe_dns_lab` (blackbox `dns_lab`: `pve.lab.` must answer `.150` — a lab-ONLY name, so it **fails against
+  8.8.8.8**, proven), `probe_dns_public` (`www.google.com`), `coredns` (:9153). Rules `35-dns.yml`: `DnsServerDown` (warning, one
+  server, only while the other is fine) · `DnsAllLocalDown` (critical, both) · `DnsSlow` (warning, >300 ms avg 10 min). Generic
+  `EndpointDown`/`TargetDown` exclude DNS (one alert, not three). 2 promtool cases (one down / both down). **Live drill:** dns2 stopped
+  19:49:33 → `DnsServerDown dns2 warning` in Alertmanager 19:52:10 → restarted → resolved.
+- `2-deploy-stack.sh` now also validates (`--config.check`) and reloads (SIGHUP) blackbox — it read its config only at start before.
+- Grafana: community **CoreDNS 14981 rev 2** pinned (`services/coredns.json`); `fetch-dashboards.py` gained `DROP_EXPR` (DNSSEC
+  queries) and `EXPR_SUB` (CoreDNS ≥1.11 renamed `coredns_forward_*` → `coredns_proxy_*{proxy_name="forward"}`); every query checked
+  live. Alertmanager dashboard's stale "routed to null" no-value text fixed.
+
+**F17 — the router advertises an IPv6 DNS server.** The G3100 sends Router Advertisements on the LAN (prefix `2600:4040:9c76:e200::/64`)
+with RDNSS `2600:4040:9c76:e200::1` (itself). Seen on `.188`: `DNS Servers: 8.8.8.8 8.8.4.4 2600:4040:9c76:e200::1`. Phones and Macs
+take IPv6 + IPv4 resolvers together and may ask the router's — which drops the F16 names and knows nothing of `*.lab.` — so the DHCPv4
+change alone is not enough. `.195` has IPv6 disabled (`disable_ipv6=1`).
+
+**F18 — the G3100 cannot hand out custom DNS servers.** Its *IPv4 Address Distribution* (DHCP) page has only start/end IP, WINS and
+lease time (Fios Router 3.1 manual §6.2g; r/pihole 2023, pi-hole discourse 2022) — clients always get `192.168.1.1`, and RDNSS
+always advertises the router (no LAN-side IPv6 DNS field; Verizon support's only fix is disabling IPv6). The only DNS knob is the
+**WAN-side** *Broadband Connection → Settings → IPv4 DNS* (2 addresses) = where the router's own resolver forwards. Its resolver has
+**DNS Rebind Protection** on (*Advanced → DNS Server*) — the F16 cause: private-IP answers are dropped. So Q3's "router DHCP hands out
+.188/.195/8.8.8.8" is impossible as designed. Options put to Andrew Dec 11: per-device DNS (Mac/iPhone) vs router forwarding to
+CoreDNS (needs rebind protection off; no 8.8.8.8 fallback) vs CoreDNS-side DHCP (rejected: house DHCP on lab infra).
+
+**Router / client step (Andrew) — pending decision.**
+
+## 🔵 C — RESULTS so far (Dec 11, ~8:00–8:35 PM): Keycloak live, Grafana on SSO
+**Decisions:** hostname **`sso.gothamtechnologies.com`** — public Route53 A → `192.168.1.189` (created via CLI, change
+`C063509138O2819SL2Q9J`), because the OIDC *clients* call Keycloak server-side and lab VMs resolve via 8.8.8.8 (a `*.lab` name would
+need a hosts entry on every app host); also in CoreDNS `lab.hosts`. IAM user **`acme-dns-lab`** created by Andrew in the console
+(inline policy `acme-route53-txt-gothamtechnologies`; key ID + secret in PASSWORDS.md). Proven scoped: reads the
+zone, **A-record write → AccessDenied**. The `terraform-deployer` key on `.195` is NOT copied anywhere.
+
+**Built:** VM **`vm-sso-1` 189 `.189`** (2c/4G/40G, `vm-critical`, onboot order 3) via `proxmox/build-scripts/sso/1-provision-vm.sh`
+(copy of the monitoring recipe) + `host_setup.sh --no-nas --server`. Stack `/opt/sso` (`sso/stack/compose.yaml`):
+- **Traefik v3.8.2** — file provider (no docker.sock), :80→:443 redirect, Let's Encrypt **DNS-01 via Route53** (cert issued in 82 s,
+  `CN=sso.gothamtechnologies.com`, issuer LE YR1, expires 2027-03-12, auto-renew), `/metrics`+`/ping` on :8082.
+- **Keycloak 26.8.2** (`start`, `KC_HOSTNAME=https://sso.gothamtechnologies.com`, `KC_PROXY_HEADERS=xforwarded`, HTTP only inside the
+  compose network), management :9000 (`/health`, `/metrics` — no admin API). **PostgreSQL 17.12-alpine**.
+- `sso/2-deploy-keycloak.sh` — sync, secrets (DB + bootstrap generated on the VM; AWS key piped from PASSWORDS.md, never printed),
+  up, wait ready, **permanent master admin `admin`** (password: PASSWORDS.md § SSO — Keycloak) created and the temporary `bootstrap` admin deleted.
+- `sso/3-configure-realm.sh` → `stack/realm/configure.sh` (kcadm, idempotent — 2nd run all `ok`): realm **`lab`** (brute-force
+  protection, 8 h idle / 24 h max, remember-me 7 d / 30 d), client scope **`groups`** (claim `groups[]`, default for every client),
+  groups **`lab-admins`**/**`lab-viewers`**, user **`andrew`** ∈ lab-admins. Clients get a secret file on .189 that is **piped
+  host-to-host** to the app (`handoff`, owner = the app's uid).
+
+**Grafana (client 1):** generic OAuth in `monitoring/stack/compose.yaml` (PKCE, `groups` → `lab-admins`=GrafanaAdmin,
+`lab-viewers`=Viewer, **strict**: no group = refused), secret `/opt/monitoring/secrets/grafana_oauth_client_secret` (472:0 0600),
+sign-out also ends the Keycloak session. Button "Sign in with Gotham Lab SSO". **Proven (curl, real redirects):** Grafana → Keycloak
+(S256) → andrew logs in → callback → `login=andrew, isGrafanaAdmin=true, Main Org Admin`; throwaway user with no group → bounced to
+`/login`, `/api/user` 401 (user deleted); **Keycloak stopped → local `admin` still logs in** (Keycloak restarted, UP).
+
+**Monitoring:** `.189` node_exporter / cAdvisor / Fluent Bit (`--role infra`); jobs `keycloak` (:9000) and `traefik` (+ .189:8082);
+probe `sso-keycloak` (OIDC discovery over the real cert, 200, 90 d left → `TlsCertExpiringSoon` covers renewal failure).
+
+**Note:** `.195` cannot resolve `sso.` itself (its first resolver is the router → F16 drop); changing `.195` DNS is outside the project
+dir rule — browsers need the per-device DNS from § B to reach the login page.
+
+**Next clients (in order):** OpenSearch Dashboards → Proxmox VE (OpenID realm) → GitLab → Rancher → SonarQube.
+
+## Things I Know (Andrew)
+*(for Andrew to add)*

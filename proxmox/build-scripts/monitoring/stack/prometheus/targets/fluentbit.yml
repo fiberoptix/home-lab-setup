@@ -1,6 +1,11 @@
 # Fluent Bit shippers (push mode, :2020). instance = hostname.
+# .150: native vendor .deb (setup_fluentbit.sh --native); host.fw admits .188 on 2020.
+- targets: ["192.168.1.150:2020"]
+  labels: { instance: pve, role: infra, tier: host }
 - targets: ["192.168.1.188:2020"]
   labels: { instance: vm-monitoring-1, role: infra, tier: critical }
+- targets: ["192.168.1.189:2020"]
+  labels: { instance: vm-sso-1, role: infra, tier: critical }
 - targets: ["192.168.1.180:2020"]
   labels: { instance: vm-docker-qa-1, role: qa, tier: ephemeral }
 - targets: ["192.168.1.181:2020"]
