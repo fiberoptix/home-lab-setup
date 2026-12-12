@@ -98,6 +98,9 @@ VMS=(
     "192.168.1.184"
     "192.168.1.185"
     "192.168.1.187"
+    "192.168.1.188"   # vm-monitoring-1 (Phase 22)
+    "192.168.1.189"   # vm-sso-1, Keycloak (Phase 23)
+    "192.168.1.190"   # vm-edge-1, lab DNS + site proxy (Phase 23) — servers use 8.8.8.8 alongside while it reboots
 )
 
 SSH_USER="agamache"

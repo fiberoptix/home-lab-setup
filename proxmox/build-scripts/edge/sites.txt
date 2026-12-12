@@ -12,6 +12,7 @@ prometheus      http://192.168.1.188:9091
 alerts          http://192.168.1.188:9093
 sonar           http://192.168.1.183:9000
 pve             https://192.168.1.150:8006       insecure
+portainer       https://192.168.1.180:9443       insecure
 # example: two apps on one machine, different ports
 #games          http://192.168.1.250:8081
 #chess          http://192.168.1.250:8082

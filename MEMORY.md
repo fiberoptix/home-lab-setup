@@ -70,6 +70,9 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
   **vm-edge-1 `.190` = the lab front door**: CoreDNS (lab DNS) + Traefik (site proxy), deployed only by `edge/deploy.sh`
   (machine names: `edge/dns/config/lab.hosts`). Servers + PVE use it via `www/ubuntu/setup_lab_dns.sh` (resolved global `.190` +
   link 8.8.8.8). `.188` = monitoring only (watches the edge from outside); `.189` = Keycloak only (own Traefik for `sso.`).
+- **Portainer CE on `.180`** (`https://portainer.gothamtechnologies.com`, `portainer/deploy.sh`) views/inspects containers on `.180 .183
+  .188 .189 .190` + the Swarm (agents answer only `.180` + AGENT_SECRET). ⛔ **No agent on `.184`** (Andrew, Dec 11): it would make
+  the QA box that runs CI-deployed code a key to PROD. History/alerts stay in Grafana/Alertmanager.
 - **`onboot` describes the NEXT boot, not now.** `onboot 1`: 180–185, 187, 188. `onboot 0`: 186, 191–193, 201–205 (after a
   host reboot start them by hand; Swarm first for Phase 17). Startup order ≠ readiness.
 - Kernel: host pinned to **`7.0.14-26-pve`** (since Oct 27, 2026; fallbacks `7.0.14-4`, `7.0.6-2`). Test with `--next-boot`.

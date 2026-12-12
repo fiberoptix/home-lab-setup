@@ -1,0 +1,23 @@
+# Phase 23 — Portainer CE server on vm-docker-qa-1 (.180): one UI for the containers on .180 (local socket), .183, .188,
+# .189, .190 (agents) and the Swarm .191-.193 (agent stack). Viewing / inspecting tool — nothing depends on it.
+# https://portainer.gothamtechnologies.com via the edge proxy; deploy only with ../deploy.sh.
+# ⛔ .184 (PROD, DMZ) deliberately NOT managed: the agent would make this QA box (runs CI-deployed code) a key to PROD.
+name: portainer
+services:
+  portainer:
+    image: portainer/portainer-ce:2.45.5
+    container_name: portainer
+    restart: always
+    command: ["--admin-password-file", "/run/secrets/admin_password", "-H", "unix:///var/run/docker.sock"]
+    env_file: ./secrets/agent.env          # AGENT_SECRET — agents only answer a server that knows it
+    ports:
+      - "9443:9443"                        # HTTPS (self-signed); users come through the edge proxy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+      - ./secrets/admin_password:/run/secrets/admin_password:ro
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+volumes:
+  portainer_data:

@@ -87,6 +87,7 @@ client proxmox https://pve.gothamtechnologies.com/ none "https://pve.gothamtechn
   "https://192.168.1.150:8006*" "https://proxmox.gothamtechnologies.com:8006*"
 client gitlab http://gitlab.gothamtechnologies.com/ S256 "http://gitlab.gothamtechnologies.com/users/auth/openid_connect/callback"
 client rancher https://rancher.gothamtechnologies.com/ none "https://rancher.gothamtechnologies.com/verify-auth"
+client portainer https://portainer.gothamtechnologies.com/ none "https://portainer.gothamtechnologies.com*"
 
 # ── SAML client: SonarQube Community has SAML built in but no OIDC ──
 SQ=https://sonar.gothamtechnologies.com

@@ -26,6 +26,10 @@ http:
       rule: Host(`pve.gothamtechnologies.com`)
       entryPoints: [websecure]
       service: site-pve
+    site-portainer:
+      rule: Host(`portainer.gothamtechnologies.com`)
+      entryPoints: [websecure]
+      service: site-portainer
   services:
     site-grafana:
       loadBalancer:
@@ -57,6 +61,12 @@ http:
         passHostHeader: true
         servers:
           - url: https://192.168.1.150:8006
+        serversTransport: self-signed
+    site-portainer:
+      loadBalancer:
+        passHostHeader: true
+        servers:
+          - url: https://192.168.1.180:9443
         serversTransport: self-signed
   serversTransports:
     self-signed:

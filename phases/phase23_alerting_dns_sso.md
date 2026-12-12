@@ -267,5 +267,35 @@ restart took two roles down. (All VMs share the Z6, so this protects against VM-
 - ✅ Transitional CoreDNS on `.188` removed (container, image, `/opt/coredns`) after Andrew switched his Windows desktop to
   `192.168.1.190` (Dec 11, ~10:50 PM). `.188` itself resolves through the edge.
 
+## ✅ Review gaps closed (Dec 11, ~10:40 PM)
+🙋 *"Do we have a strong, logical, standard setup?"* — yes, with two real gaps found on the new VMs (both oversights):
+- **Patching**: `refresh.sh` `VMS=()` lacked `.188 .189 .190` → added; deployed to `/usr/local/bin/refresh.sh` on `.150`
+  (md5 `9b234819…` both sides; backup `/root/refresh.sh.pre-2026-12-11`). PVE root SSH + sudo to all three verified.
+- **Backups**: `critical-nightly` (02:30, nas-critical, keep-last 7) `vmid 183,185` → **`183,185,189,190`** (Keycloak DB = users,
+  passwords, future OTP; edge for fast restore). First backups run at once: 189 = 1.51 GB (45 s), 190 = 1.02 GB (35 s); probes
+  stayed green. `.188` deliberately NOT backed up (large, replaceable metrics/log history; config is in git).
+- `reference/vm_standard.md` § 0 gains row 7 (patching + backup for every new VM) so this cannot be missed again.
+- Remaining (Andrew's call): TOTP for andrew · oauth2-proxy in front of prometheus./alerts. · Tailscale split DNS · `sso.` A record
+  into Terraform · single physical host (accepted for a lab).
+
+## ✅ Portainer CE (Dec 11, ~10:50–11:20 PM)
+🙋 *"Can we add all the other containers to Rancher?"* — Rancher 2.x manages Kubernetes only (no plain Docker, no Swarm); the CKA
+cluster and `.186` are rule-protected. Andrew chose **Portainer CE**, server on `.180`, as a viewing / inspecting tool.
+- **Server** `portainer/portainer-ce:2.45.5` on vm-docker-qa-1 `.180:9443` (`/opt/portainer`, local socket = environment
+  "vm-docker-qa-1 (.180)"); site **`https://portainer.gothamtechnologies.com`** (edge, insecure backend), probe `edge-portainer`,
+  portal card. Login = **Keycloak OAuth** (client `portainer`); local `admin` (`PORTAINER_ADMIN_PASSWORD` in PASSWORDS.md, Portainer
+  needs ≥ 12 chars) kept as break-glass. CE has no group→role mapping → `deploy.sh` promotes `andrew` to administrator once he exists.
+- **Agents** `portainer/agent:2.45.5` on `.183 .188 .189 .190` (`/opt/portainer-agent`) + **Swarm** stack `portainer-agent`
+  (global, host-mode 9001; environment "docker-swarm (.191-.193)" → `tcp://192.168.1.191:9001`). Shared `AGENT_SECRET` generated on
+  `.180`, piped to the agents. **`portainer-agent-guard.service`** on every agent host: `DOCKER-USER` drop of port 9001 unless
+  `--ctorigsrc 192.168.1.180` (a plain `! -s` rule also dropped the agent's replies — first attempt timed out from .180 too).
+  Proven: `.180` → 204; `.188` and `.195` → refused.
+- **⛔ `.184` excluded** (Andrew's choice after the risk explanation). `.181/.182/.185` run only our agents (GitLab and Jenkins are
+  not containerised; `.182` CI jobs are short-lived containers) — not added.
+- Proven: all 6 environments UP (containers 9 / 4 / 11 / 6 / 5 / 16; Swarm services: capricorn ×4 + the agent); SSO login → andrew,
+  promoted to admin; re-run of `deploy.sh` = all `ok`. Bugs fixed on the way: secret-exists test without sudo (regenerated each run),
+  an apostrophe inside the quoted unit text.
+- Checklist `reference/vm_standard.md` row 5b: every new Docker host → `AGENTS=()` in `portainer/deploy.sh`.
+
 ## Things I Know (Andrew)
 *(for Andrew to add)*

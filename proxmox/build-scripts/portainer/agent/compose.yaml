@@ -1,0 +1,18 @@
+# Phase 23 — Portainer agent on a standalone Docker host (.183, .188, .189, .190). Deploy only with ../deploy.sh.
+# Full Docker control = root-equivalent: answers only a server holding AGENT_SECRET, and port 9001 is dropped for every
+# source except .180 (portainer-agent-guard.service, DOCKER-USER chain — Docker-published ports bypass a host firewall).
+name: portainer-agent
+services:
+  agent:
+    image: portainer/agent:2.45.5
+    container_name: portainer_agent
+    restart: always
+    env_file: ./secrets/agent.env
+    ports:
+      - "9001:9001"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/docker/volumes:/var/lib/docker/volumes
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }

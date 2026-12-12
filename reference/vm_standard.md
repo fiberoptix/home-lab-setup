@@ -12,8 +12,10 @@ Topic reference (not tied to one phase). Loaded ON TOUCH via `phases/INDEX.md`. 
 | 3 | new VM | lab DNS on the VM (`.190` + 8.8.8.8) and a machine name | `www/ubuntu/setup_lab_dns.sh`; `edge/dns/config/lab.hosts` → `edge/deploy.sh` |
 | 4 | **anything with a web UI** | one line `name  http(s)://host:port  [insecure]` → `https://<name>.gothamtechnologies.com` (no port, real cert, many names per IP) | `proxmox/build-scripts/edge/sites.txt` → `edge/deploy.sh` (proxy = vm-edge-1 `.190`) |
 | 5 | web UI | probe through the proxy + portal card | `targets/probe_http.yml` (`edge-<name>`), `monitoring/stack/portal/html/index.html` |
+| 5b | **new Docker host** | Portainer agent (+ port-9001 guard): add `<octet>:<hostname>` to `AGENTS=()` and run it — ⛔ never `.184` (PROD) | `proxmox/build-scripts/portainer/deploy.sh` |
 | 6 | should use SSO | client with the step-4 URL; app told its public URL; local admin kept as break-glass | `sso/stack/realm/configure.sh` → `sso/3-configure-realm.sh` (+ app config) |
-| 7 | always | never a name Route53 already has (it would be hidden), never `cap.` / `www.` / `dionysus.`; nothing may depend on `.195` | `edge/deploy.sh` refuses clashes |
+| 7 | new VM | **patching + backup**: add the IP to `VMS=()` in `refresh.sh` and redeploy it to `/usr/local/bin` on `.150` (md5-match); stateful VMs into a vzdump job (`pvesh set /cluster/backup/critical-nightly --vmid …`) — `.188/.189/.190` were missed until Dec 11 | `proxmox/build-scripts/refresh.sh`, PVE Datacenter → Backup |
+| 8 | always | never a name Route53 already has (it would be hidden), never `cap.` / `www.` / `dionysus.`; nothing may depend on `.195` | `edge/deploy.sh` refuses clashes |
 
 ---
 

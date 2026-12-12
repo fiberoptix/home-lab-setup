@@ -1,0 +1,27 @@
+# Phase 23 — Portainer agent on the Swarm (.191-.193): one task per node, the server talks to 192.168.1.191:9001 and
+# sees services / stacks / tasks across all nodes. Deployed by ../deploy.sh with AGENT_SECRET in the environment.
+version: "3.8"
+services:
+  agent:
+    image: portainer/agent:2.45.5
+    environment:
+      AGENT_CLUSTER_ADDR: tasks.agent
+      AGENT_SECRET: ${AGENT_SECRET}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/docker/volumes:/var/lib/docker/volumes
+    ports:
+      - target: 9001
+        published: 9001
+        protocol: tcp
+        mode: host
+    networks:
+      - agent_network
+    deploy:
+      mode: global
+      placement:
+        constraints: [node.platform.os == linux]
+networks:
+  agent_network:
+    driver: overlay
+    attachable: true

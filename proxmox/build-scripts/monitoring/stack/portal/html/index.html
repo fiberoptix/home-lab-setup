@@ -71,6 +71,8 @@
       url:"https://prometheus.gothamtechnologies.com/targets", q:'up{job="prometheus"}' },
     { name:"Alertmanager", desc:"Active alerts · silences (critical → Telegram + email)", icon:"alertmanager.ico",
       url:"https://alerts.gothamtechnologies.com/", q:'up{job="alertmanager"}' },
+    { name:"Portainer", desc:"Containers & stacks: .180 .183 .188 .189 .190 + Swarm", icon:"portainer.png",
+      url:"https://portainer.gothamtechnologies.com/", q:'probe_success{instance="edge-portainer"}' },
     { name:"Rancher", desc:"K3s + Rancher on vm-k3s-rancher-1 (.187)", icon:"rancher.ico",
       url:"https://rancher.gothamtechnologies.com/", q:'probe_success{instance="rancher-ui"}' },
     { name:"Single sign-on", desc:"Keycloak — your account, sessions, password (vm-sso-1 .189)", icon:"keycloak.svg",
@@ -84,7 +86,7 @@
     { name:"Proxmox VE", desc:"HP Z6 host", icon:"proxmox.png", url:"https://pve.gothamtechnologies.com/", q:'probe_success{instance="pve-webui"}' },
     { name:"GitLab", desc:".181", icon:"gitlab.png", url:"http://gitlab.gothamtechnologies.com/", q:'probe_success{instance="gitlab-web"}' },
     { name:"SonarQube", desc:".183", icon:"sonarqube.png", url:"https://sonar.gothamtechnologies.com/", q:'probe_success{instance="sonarqube-web"}' },
-    { name:"Keycloak admin", desc:"Users · groups · passwords (.189)", icon:"keycloak.svg",
+    { name:"SSO Keycloak", desc:"Users · groups · passwords (.189)", icon:"keycloak.svg",
       url:"https://sso.gothamtechnologies.com/admin/master/console/#/lab", q:'probe_success{instance="sso-keycloak"}' },
     { name:"Matomo", desc:"Visitor analytics (.184)", icon:"matomo.png", url:"https://192.168.1.184:8443/", q:'probe_success{instance="matomo-ui-lan"}' },
   ];

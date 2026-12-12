@@ -41,3 +41,5 @@
   labels: { name: edge-sonar, role: infra, tier: critical, host: vm-edge-1 }
 - targets: ["https://pve.gothamtechnologies.com/"]
   labels: { name: edge-pve, role: infra, tier: critical, host: vm-edge-1 }
+- targets: ["https://portainer.gothamtechnologies.com/api/system/status"]
+  labels: { name: edge-portainer, role: infra, tier: critical, host: vm-edge-1 }
