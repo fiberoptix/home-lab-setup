@@ -63,42 +63,6 @@ step 5 now blocks known secret values. 🔓 The Aug 18 Swarm GitHub hold is lift
 📌 **Where the rest is:** `phases/INDEX.md` (area → file). Cluster build record, Stage 1–2 results, the four corrections that
 mislead, `c01`/`c02`/`c03` rules and the etcd/backup finding are all in `phase18`.
 
-## 📘 SESSION Dec 11, 2026 — Phase 22 monitoring built + Phase 23 (alerting on, lab DNS/edge, Keycloak SSO, Portainer)
-
-🙋 *"Let's start phase22_prom-graf_monitoring … standard and best-practices monitoring and alerting … community dashboards …
-integrate email and text alerts but don't enable."* **Not a Phase 18 session** — RESUME HERE's Phase 18 next step is unchanged.
-
-### ✅ Done
-1. **Startup:** clean tree, `origin` 0/0, GitLab snapshot `main @ 8d879ca`; pools 3/11/4 % ONLINE.
-2. **Read-only audit** of `.150` + all 16 VMs + `.195` → `inventory_raw/pve_audit_2026.12/` (now **gitignored**, GitLab-only).
-   Found **F1 Traefik on `.184` DOWN 67 h** (Dec 8 `refresh.sh` docker upgrade + reboot; `unless-stopped` did not bring it back) →
-   restarted at Andrew's call 15:40, LAN 200s re-proven; F2 `.183` disk 91 %; F3 NAS 70 %; F5 no Docker `log-opts` anywhere.
-3. **Plan** (`phase22` §1–§10) → 10 questions answered (§8) → **"Go ahead"**. Andrew chose **OpenSearch over Loki** for logs and
-   **PULL** for `.184`'s logs (DMZ kept: `.184` never connects out).
-4. **Built** `vm-monitoring-1` VMID 188 `.188` + 75 scrape targets, 27 probes (all green 17:50), 41 rules (unit-tested), 9 dashboards, OpenSearch +
-   Fluent Bit on 10 hosts + the `.184` rrsync pull, portal `monitor.gothamtechnologies.com`, Alerts — investigate dashboard.
-   Every firewall change (`host.fw`, `181.fw`, `184.fw` ×2) under a 5-min auto-rollback, cancelled only after lockout checks.
-   Live controls: `.183` disk alert fired for real; `HostDown` drill on `.182` fired + resolved.
-5. Committed `1c59502` + pushed both (GitLab `85f9596` first). Logins later set to `admin`/shared password on Grafana, OpenSearch,
-   Rancher at Andrew's choice (`phase22` → Logins; old ones 401). One **STOP** mid-change — the interrupted command was empty, nothing ran.
-6. **Retention audit + build (18:00–18:30, Andrew: "90 days of logs, 30 days of images")** → `phase22` § RETENTION; `.183` resolved.
-7. **12 OpenSearch log dashboards** (18:35–19:00) + PVE host logs (native Fluent Bit, held) + GitLab app logs + level detection → `phase22` § OPENSEARCH DASHBOARDS.
-8. **Phase 23** (19:15–23:58, "$100 of tokens until midnight") → everything in `phase23` (sections A, B, B REVISED, C, lab sites,
-   vm-edge-1, review gaps, Portainer, audit + SERVICE_CONNECTOR, Telegram). Course corrections Andrew drove, each now a rule in
-   `MEMORY.md`: dns2 on the paused `.195` (removed); `*.lab` names (replaced by plain names + edge proxy); DNS on the monitoring VM
-   and the proxy on the SSO VM (moved to vm-edge-1); new VMs missing from `refresh.sh` and backups (fixed + checklist).
-   Commits `7776341` → `d8827b8` → `1f8add1` → `edd2a0b` → `863c48b` → `8e2dc9e` (+ this pass), both remotes, GitLab first.
-
-### 🚨 Found (beyond F1–F3) — full list F8–F16 in `phase22`
-- **F16 router DNS drops public→private-IP answers** (`MEMORY.md` §4). F13 OpenSearch demo users with public passwords (deleted,
-  `kibanaserver` rotated). F14 first writer role could READ (fixed to write-only, 403 proven). F10 `.184` runs `traefik:latest` = 3.6.7.
-- F12: `gitlab-runner list` printed the runner `glrt-` token into the transcript (no file) — rotate if wanted.
-- ⭐ F1 generalises: **rebooted ≠ healthy** (`MEMORY.md` §5); F11 bind mounts pin inodes (`MEMORY.md` §5).
-
-### 🔲 Open — for Andrew
-- F1 root cause / pin Traefik (`refresh.sh` service check ✅, `.150` logs ✅, `.187` = no k8s logs by decision, alerting ✅, dead-man ✅).
-- Phase 23 open items for Andrew → RESUME HERE (Phase 23 bullet). Router DNS problem solved by the lab DNS `.190` (F16/F18).
-
 ## 📦 DEMOTION LOG — Aug 24 + Sep 16, 2026 (ONE block, on purpose — append a ROW, never a block)
 
 ⚠️ **This block exists because the first four demotions each left a marker block behind, so the block
@@ -162,6 +126,8 @@ artefact per unit of work, the artefacts become the backlog.** One log, appended
 | `📘 SESSION Nov 27, 2026` (handoff: Dionysus on `.184`, Traefik access log, Phase 21 Matomo) | 47 | `phase21` (verbatim) | Replaced by the Dec 11 (Phase 22) handoff. Nothing promoted — `websecure` pinning + `upgrade.sh` already `MEMORY.md` §3, PVE-memory-% example §5; the 3 Matomo checks + rollback delete carried in RESUME; compose git path, dynamic WAN IP, excluded-IP gotcha already in `phase21`. ⭐ Phase 22's audit then found Traefik itself had been DOWN 67 h (Dec 8–11) — the Nov 27 'three sites 200' was true when written and false 11 days later: a status line has an expiry |
 | **Dec 11, 2026 pass 18b (same session)** | — | — | NO demotion: the only handoff is THIS session's, so it was extended in place (item 6, retention) — the pass-17b rule. Audit of the session's own claims found one that was FALSE within the hour: RESUME HERE said `.183` 'fills within ~24 h'; a range query showed one 177 MB step (our own Fluent Bit pull) on a flat line. ⭐ A trend alert on a step is a false trend; corrected in RESUME + `phase22` § RETENTION |
 | **Dec 11, 2026 pass 18c (same session, 23:58)** | — | — | NO demotion (same-session handoff extended: item 8 = Phase 23, record in `phase23`). Audit found 5 stale `MEMORY.md` facts from tonight's own work — "alerts route to `null`", onboot list without 189/190, hosts table without `.189`/`.190`/Portainer, the router-DNS note pre-dating the lab DNS, missing on-host secret paths — fixed; 3 cross-phase lessons promoted to §5 (resolver list ≠ priority, stateful filters see replies, promtool staleness). ⭐ A phase that changes the architecture five times in one night leaves its OWN earlier memory lines wrong: `rg` them at the end |
+| **Dec 31, 2026 pass 19 ↓** | | | |
+| `📘 SESSION Dec 11, 2026` (handoff: Phases 22 + 23) | 35 | `phase23` (verbatim) | Replaced by the Dec 31 handoff. Nothing promoted: its rules were already in `MEMORY.md` §4/§5. 🚨 Audit of carried items: the +24 h measurement never produced a file (measured at t+20 d instead → `phase22`); `script-server` IS now proven across a reboot (closed); the node patching drill window (~Dec 27) has LAPSED. ⭐ 'Masked everywhere' was false for the three VMs built after it was written: a policy line needs a build step, not just a statement |
 
 ⭐ **A THIRD FINDING, and it is a repeat this log had already warned about.** Pass 9 rebuilt an
 automated coverage checker, validated it with a positive control (100% on a file searched against

@@ -326,3 +326,46 @@ disk < 5 %, CPU 95 °C, PVE guest down, ZFS, NVMe, NAS full); 31 warnings → em
 
 ## Things I Know (Andrew)
 *(for Andrew to add)*
+
+---
+
+## DEMOTED VERBATIM FROM `phases/current_phase.md` — Dec 31, 2026 (`MAKE_MEMORIES` pass 19)
+
+Session handoff for the day Phases 22 and 23 were built (the phase 22 detail is in `phase22`). ⚠️ SPENT since: the F1 root cause was found and fixed Dec 31, 2026 (`reference/patching.md`); the items open for Andrew are carried in RESUME HERE.
+
+## 📘 SESSION Dec 11, 2026 — Phase 22 monitoring built + Phase 23 (alerting on, lab DNS/edge, Keycloak SSO, Portainer)
+
+🙋 *"Let's start phase22_prom-graf_monitoring … standard and best-practices monitoring and alerting … community dashboards …
+integrate email and text alerts but don't enable."* **Not a Phase 18 session** — RESUME HERE's Phase 18 next step is unchanged.
+
+### ✅ Done
+1. **Startup:** clean tree, `origin` 0/0, GitLab snapshot `main @ 8d879ca`; pools 3/11/4 % ONLINE.
+2. **Read-only audit** of `.150` + all 16 VMs + `.195` → `inventory_raw/pve_audit_2026.12/` (now **gitignored**, GitLab-only).
+   Found **F1 Traefik on `.184` DOWN 67 h** (Dec 8 `refresh.sh` docker upgrade + reboot; `unless-stopped` did not bring it back) →
+   restarted at Andrew's call 15:40, LAN 200s re-proven; F2 `.183` disk 91 %; F3 NAS 70 %; F5 no Docker `log-opts` anywhere.
+3. **Plan** (`phase22` §1–§10) → 10 questions answered (§8) → **"Go ahead"**. Andrew chose **OpenSearch over Loki** for logs and
+   **PULL** for `.184`'s logs (DMZ kept: `.184` never connects out).
+4. **Built** `vm-monitoring-1` VMID 188 `.188` + 75 scrape targets, 27 probes (all green 17:50), 41 rules (unit-tested), 9 dashboards, OpenSearch +
+   Fluent Bit on 10 hosts + the `.184` rrsync pull, portal `monitor.gothamtechnologies.com`, Alerts — investigate dashboard.
+   Every firewall change (`host.fw`, `181.fw`, `184.fw` ×2) under a 5-min auto-rollback, cancelled only after lockout checks.
+   Live controls: `.183` disk alert fired for real; `HostDown` drill on `.182` fired + resolved.
+5. Committed `1c59502` + pushed both (GitLab `85f9596` first). Logins later set to `admin`/shared password on Grafana, OpenSearch,
+   Rancher at Andrew's choice (`phase22` → Logins; old ones 401). One **STOP** mid-change — the interrupted command was empty, nothing ran.
+6. **Retention audit + build (18:00–18:30, Andrew: "90 days of logs, 30 days of images")** → `phase22` § RETENTION; `.183` resolved.
+7. **12 OpenSearch log dashboards** (18:35–19:00) + PVE host logs (native Fluent Bit, held) + GitLab app logs + level detection → `phase22` § OPENSEARCH DASHBOARDS.
+8. **Phase 23** (19:15–23:58, "$100 of tokens until midnight") → everything in `phase23` (sections A, B, B REVISED, C, lab sites,
+   vm-edge-1, review gaps, Portainer, audit + SERVICE_CONNECTOR, Telegram). Course corrections Andrew drove, each now a rule in
+   `MEMORY.md`: dns2 on the paused `.195` (removed); `*.lab` names (replaced by plain names + edge proxy); DNS on the monitoring VM
+   and the proxy on the SSO VM (moved to vm-edge-1); new VMs missing from `refresh.sh` and backups (fixed + checklist).
+   Commits `7776341` → `d8827b8` → `1f8add1` → `edd2a0b` → `863c48b` → `8e2dc9e` (+ this pass), both remotes, GitLab first.
+
+### 🚨 Found (beyond F1–F3) — full list F8–F16 in `phase22`
+- **F16 router DNS drops public→private-IP answers** (`MEMORY.md` §4). F13 OpenSearch demo users with public passwords (deleted,
+  `kibanaserver` rotated). F14 first writer role could READ (fixed to write-only, 403 proven). F10 `.184` runs `traefik:latest` = 3.6.7.
+- F12: `gitlab-runner list` printed the runner `glrt-` token into the transcript (no file) — rotate if wanted.
+- ⭐ F1 generalises: **rebooted ≠ healthy** (`MEMORY.md` §5); F11 bind mounts pin inodes (`MEMORY.md` §5).
+
+### 🔲 Open — for Andrew
+- F1 root cause / pin Traefik (`refresh.sh` service check ✅, `.150` logs ✅, `.187` = no k8s logs by decision, alerting ✅, dead-man ✅).
+- Phase 23 open items for Andrew → RESUME HERE (Phase 23 bullet). Router DNS problem solved by the lab DNS `.190` (F16/F18).
+
