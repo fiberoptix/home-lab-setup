@@ -31,7 +31,8 @@
 #   - The service check now STARTS a container that is still missing after SVC_START_AFTER seconds
 #     (`docker start`, once: same image, same config) and says so. Still missing after that = exit 2.
 #   - `--with-new-pkgs`: plain `apt-get upgrade` holds back anything that needs a NEW package, which
-#     includes every new kernel. It still never removes packages.
+#     includes every new kernel. The upgrade itself still never removes packages.
+#   - Old kernels are removed after the upgrade: the newest and the one running before the reboot stay.
 #
 # ---------------------------------------------------------------------------
 # PATCHING POLICY (Andrew, Aug 20, 2026): THIS SCRIPT IS THE ONLY WAY LAB VMs
@@ -130,13 +131,43 @@ PROBE_OPTS=(
     -o LogLevel=ERROR
 )
 
-REMOTE_CMD='set -e
+# Old-kernel cleanup (Dec 31, 2026), run on each VM after the upgrade and before the reboot.
+# Keeps two: the newest (runs after the reboot) and the one running now (the fallback in the GRUB menu). If the running
+# one IS the newest, keeps the next one down. Picks packages by kernel version, NOT `apt autoremove`: that would also
+# strip the desktop packages .185 keeps on purpose. If apt would remove anything else, nothing is removed.
+# KERNEL_DRY=1 = only say what it would do.
+KERNEL_CMD='clean_kernels() {
+    local run all newest keep old v pkgs="" sim bad
+    run=$(uname -r)
+    all=$(dpkg-query -W -f="\${db:Status-Abbrev} \${Package}\n" "linux-image-[0-9]*" 2>/dev/null | sed -n "s/^ii  *linux-image-//p" | sort -V)
+    newest=$(echo "$all" | tail -n 1)
+    if ! echo "$all" | grep -qxF -- "$run"; then echo "[kernels] running $run is not a packaged kernel: nothing removed"; return 0; fi
+    if [ ! -s "/boot/vmlinuz-$newest" ] || [ ! -s "/boot/initrd.img-$newest" ]; then echo "[kernels] $newest is incomplete in /boot: nothing removed"; return 0; fi
+    keep=$(printf "%s\n" "$newest" "$run" | sort -u)
+    [ "$newest" = "$run" ] && keep=$(echo "$all" | tail -n 2)
+    old=$(echo "$all" | grep -vxF -- "$keep" || true)
+    if [ -z "$old" ]; then echo "[kernels] keeping: $(echo $keep) - nothing old to remove"; return 0; fi
+    for v in $old; do
+        v=$(echo "${v%-*}" | sed "s/\./\\\\./g")
+        pkgs="$pkgs $(dpkg-query -W -f="\${db:Status-Abbrev} \${Package}\n" "linux-*" 2>/dev/null | sed -n "s/^ii  *//p" | grep -E -- "-$v(-[a-z]+)?$" || true)"
+    done
+    sim=$(sudo -n apt-get -s purge $pkgs | sed -n "s/^\(Purg\|Remv\|Inst\) \([^ ]*\).*/\2/p" | sort -u)
+    bad=$(echo "$sim" | grep -vxF -- "$(printf "%s\n" $pkgs)" || true)
+    if [ -z "$sim" ] || [ -n "$bad" ]; then echo "[kernels] apt would also touch: $(echo $bad) - nothing removed"; return 0; fi
+    echo "[kernels] keeping: $(echo $keep) | removing: $(echo $old) ($(echo "$sim" | wc -l) packages)"
+    [ "${KERNEL_DRY:-0}" = "1" ] && return 0
+    sudo -n apt-get -y -qq purge $pkgs
+}'
+
+REMOTE_CMD="$KERNEL_CMD"'
+set -e
 export DEBIAN_FRONTEND=noninteractive
 sudo -n apt-get update -y -qq
 sudo -n apt-get -y -qq \
     -o Dpkg::Options::=--force-confdef \
     -o Dpkg::Options::=--force-confold \
     --with-new-pkgs upgrade
+clean_kernels
 sudo -n apt-get clean
 sudo -n init 6'
 

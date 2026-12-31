@@ -84,7 +84,7 @@ Host: root 11 % (129 G free), 9.1 of 15.6 GiB RAM available (just after a reboot
 **Findings during the build (beyond F1–F7):**
 - **F8** GitLab's exporters are ~50k series raw — 80 % per-table DB stats; dropped at scrape (they are GitLab's internals, not infra).
 - **F9** cAdvisor reports no per-container filesystem usage on either storage driver — host disk alerts come from node_exporter.
-- **F10** `.184` runs `traefik:latest` = **3.6.7 (Jan 2026)**; upstream is 3.8.x. A `docker compose pull`/recreate would jump two minors
+- ✅ **F10 DONE Dec 31, 2026: v3.8.3, pinned (`phase7`).** Was: `.184` runs `traefik:latest` = **3.6.7 (Jan 2026)**; upstream is 3.8.x. A `docker compose pull`/recreate would jump two minors
   unplanned — pin it (Capricorn-side compose? no: Traefik is infra — but ask before changing).
 - **F11** `rsync --delete` removed a dir that Docker had auto-created for a not-yet-existing bind mount → Grafana held a deleted
   inode ("no such file"); fixed by restart. ⭐ Create bind-mount source dirs in the repo before first `compose up`.

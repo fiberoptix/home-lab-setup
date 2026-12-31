@@ -31,11 +31,11 @@ terminal file. Run every step on **control-1** (`ssh agamache@192.168.1.201`) �
 
 🔲 **Carried / due:**
 - ✅ **`.183` SonarQube disk: RESOLVED Dec 11 18:00** — it was NOT growing (the "fills in 24 h" was one 177 MB Fluent Bit pull
-  extrapolated; rule now 24 h trend + 2 h `for`). 92 % → 72 % via apt cache + unused image + snap revisions; weekly prune now. Dec 31: 69 %, 8.7 G free,
-  each new kernel takes ~0.5 G. Still a 30 G disk: grow it (`qm resize` + growpart) if SonarQube's own data ever grows (it is ~370 MB).
+  extrapolated; rule now 24 h trend + 2 h `for`). 92 % → 72 % via apt cache + unused image + snap revisions; weekly prune now. Dec 31: 9.2 G free;
+  `refresh` now removes old kernels (~0.5 G each). Still a 30 G disk: grow it (`qm resize` + growpart) if SonarQube's own data ever grows (it is ~370 MB).
 - **Retention BUILT Dec 11** (`MEMORY.md` §3 RETENTION): ~**62 GB** reclaimed (52.7 first prune + 5.0 `.183` by hand + 4.4 GitLab's old bundled Prometheus). First registry GC Sun Jan 3 05:00 — check it ran.
 - **Phase 22 monitoring BUILT Dec 11 (`.188`)** — portal `http://monitor.gothamtechnologies.com`. Alerts LIVE since Phase 23. Open:
-  pin `traefik:latest` on `.184` (= 3.6.7; its log offers 3.8.3); rotate the runner `glrt-` token printed Dec 11 (optional).
+  ✅ Traefik on `.184` = v3.8.3, pinned (Dec 31, `phase7`) — 🔲 check its first cert renewal ~Jan 19; `.189`/`.190` still v3.8.2; rotate the runner `glrt-` token printed Dec 11 (optional).
 - **Phase 23 BUILT Dec 11** (`phase23`; new service → **`SERVICE_CONNECTOR`** + `tools/lab_audit.py`, GAPS none at 23:30):
   alerting ON (Telegram + email + healthchecks.io), lab edge **vm-edge-1 `.190`** (CoreDNS + Traefik sites, `edge/sites.txt` →
   `edge/deploy.sh`), Keycloak SSO **`.189`** (Grafana, OSD, PVE, GitLab, Rancher, SonarQube, Portainer), Portainer on `.180`,
@@ -68,14 +68,16 @@ Dec 13. **Not a Phase 18 session.** Detail for all of it: `reference/patching.md
 1. **Not stuck:** GitLab was still upgrading (19.6.2 → 19.7.0); the kernel text was old log output under DONE hosts.
 2. 🚨 **PROD sites were down 11:10 → 11:20:** Traefik on `.184` did not restart, same as Dec 8. Root cause: nightly logrotate used
    `docker kill --signal=USR1` → Docker flags it manually stopped → `unless-stopped` skips it. Now `docker exec traefik kill -USR1 1`.
-3. **`refresh.sh`:** starts containers that did not come back + `--with-new-pkgs` (new kernels). Deployed, md5 `1d7c446a…`.
+3. **`refresh.sh`:** starts containers that did not come back + `--with-new-pkgs` (new kernels). Deployed (md5 in `patching.md`).
 4. **Auto-updates masked on `.188`–`.190`** (enabled since they were built); step added to `SERVICE_CONNECTOR` §10.
 5. **Second full refresh 11:31–11:36, watched:** 10/10 DONE, new kernels running, Traefik back by itself, no alerts, lab audit GAPS none.
-6. Carried from Dec 13, now committed: portal cards "Keycloak SSO" + "My Keycloak" (`/realms/lab/account`; `andrew` lives in realm
+6. **Traefik `.184` 3.6.7 → 3.8.3** (canary, then a 3.6 s swap; `phase7`) + **`refresh.sh` removes old kernels** (keeps current + previous; `patching.md` item 3).
+   **Third full refresh 11:56–11:58, watched:** 10/10 DONE, old kernels gone, nothing had to be started. False `ProdContainerGone` for the deleted test container: silenced.
+7. Carried from Dec 13, now committed: portal cards "Keycloak SSO" + "My Keycloak" (`/realms/lab/account`; `andrew` lives in realm
    `lab`, NOT in the admin console's `master`).
 
 ### 🔲 Offered, not answered
-- `refresh.sh` step to remove old kernels (keep running + previous). · Backup emails on failure only (both nightly jobs mail every run).
+- Backup emails on failure only (both nightly jobs mail every run).
 - Grafana memory panel showing "available" (`.188` at 95 % in PVE is page cache; no RAM bump needed).
 
 ## 📦 DEMOTION LOG — Aug 24 + Sep 16, 2026 (ONE block, on purpose — append a ROW, never a block)

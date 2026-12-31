@@ -39,6 +39,12 @@ Only the infra facts live here — app code, compose content and data belong to 
 - **Firewall is stricter than the Jan 22 table below** — live `/etc/pve/firewall/184.fw` (Nov 27): IN only 80/443 public,
   SSH only from `.182`/`.195`/`.150`, ICMP from LAN; OUT drops all RFC1918 except the gateway. `:8080` (Traefik dashboard)
   is unreachable even from the LAN. Source of truth: `phase12_network_segmentation.md`.
+- **Traefik v3.6.7 → v3.8.3, Dec 31, 2026 11:50 EST** (3 CVE fixes; tag now PINNED in `/opt/traefik/docker-compose.yml`, was `latest`). Tested first
+  as a canary beside live (loopback ports, COPY of `acme.json`, same docker labels): 24 requests + 2 API calls identical in status, headers and body; 15 routers,
+  certs and metric names identical; only a new `TLSCurve` access-log field. Swap: sites back in **3.6 s**; `acme.json` unchanged. New start-up
+  WRNs (`aliasHeadersStrategy`, post-quantum) are advice, not errors. 🔲 First cert renewal under v3.8.3 is due ~Jan 19 (certs end Feb 18/25).
+  **Rollback:** in `/opt/traefik` restore `docker-compose.yml.bak-20261231-v367` with image `traefik:v3.6.7`, `docker compose up -d` (local copy
+  `traefik:rollback-3.6.7` until the weekly prune); `acme.json.bak-20261231-v367` beside it. **Next update:** bump the tag, canary, `up -d`.
 - Box on Nov 27: Traefik v3.6.7 (`traefik:latest`), 7.7 GiB RAM with 5.6 GiB available, `/` 62 % (18 GB free).
 - 🧠 **"184 at 90 % memory" in Proxmox is NOT pressure** (checked Nov 27, 2:24 PM, after Matomo + the 6.0 upgrade): PVE's
   `mem` = total − free, so it counts the guest's page cache. Inside: programs 2.3 GB; `MemAvailable` 5.85 GB (72 %);
