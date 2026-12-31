@@ -1,6 +1,6 @@
 # Current Phase
 
-**Updated:** December 11, 2026 - 11:58 PM EST
+**Updated:** December 31, 2026 - 11:45 AM EST
 
 📐 **Shape, and how to keep it:** `▶️ RESUME HERE` is the **first block** as of Aug 24 — it had been
 at line 389 under six stale session blocks, so the one thing you must read first was the one you had
@@ -31,20 +31,18 @@ terminal file. Run every step on **control-1** (`ssh agamache@192.168.1.201`) �
 
 🔲 **Carried / due:**
 - ✅ **`.183` SonarQube disk: RESOLVED Dec 11 18:00** — it was NOT growing (the "fills in 24 h" was one 177 MB Fluent Bit pull
-  extrapolated; rule now 24 h trend + 2 h `for`). 92 % → 72 % via apt cache + unused image + snap revisions; weekly prune now. Still a
-  30 G disk: grow it (`qm resize` + growpart) if SonarQube's own data ever grows (it is ~370 MB).
-- **Retention BUILT Dec 11** (`MEMORY.md` §3 RETENTION): ~**62 GB** reclaimed (52.7 first prune + 5.0 `.183` by hand + 4.4 GitLab's old bundled Prometheus). Docker `log-opts` take effect at
-  the next `refresh` reboot (`.195`: at its next dockerd restart). First registry GC Sun Jan 3 05:00 — check it ran.
+  extrapolated; rule now 24 h trend + 2 h `for`). 92 % → 72 % via apt cache + unused image + snap revisions; weekly prune now. Dec 31: 69 %, 8.7 G free,
+  each new kernel takes ~0.5 G. Still a 30 G disk: grow it (`qm resize` + growpart) if SonarQube's own data ever grows (it is ~370 MB).
+- **Retention BUILT Dec 11** (`MEMORY.md` §3 RETENTION): ~**62 GB** reclaimed (52.7 first prune + 5.0 `.183` by hand + 4.4 GitLab's old bundled Prometheus). First registry GC Sun Jan 3 05:00 — check it ran.
 - **Phase 22 monitoring BUILT Dec 11 (`.188`)** — portal `http://monitor.gothamtechnologies.com`. Alerts LIVE since Phase 23. Open:
-  pin `traefik:latest` (F1 root cause fixed Dec 31) (= 3.6.7); rotate the runner `glrt-` token printed Dec 11 (optional);
-  +24 h measurement lands Dec 12 17:01 (`/opt/monitoring/measurements.log`) → copy into `phase22` (D5-style).
+  pin `traefik:latest` on `.184` (= 3.6.7; its log offers 3.8.3); rotate the runner `glrt-` token printed Dec 11 (optional).
 - **Phase 23 BUILT Dec 11** (`phase23`; new service → **`SERVICE_CONNECTOR`** + `tools/lab_audit.py`, GAPS none at 23:30):
   alerting ON (Telegram + email + healthchecks.io), lab edge **vm-edge-1 `.190`** (CoreDNS + Traefik sites, `edge/sites.txt` →
   `edge/deploy.sh`), Keycloak SSO **`.189`** (Grafana, OSD, PVE, GitLab, Rancher, SonarQube, Portainer), Portainer on `.180`,
   backups for 189/190, `refresh.sh` += 188–190, BackupStale + PveHostRebooted alerts. **Open for Andrew:** healthchecks.io →
   Telegram integration; HC period/grace 5 min; TOTP on `andrew`; LastPass: Keycloak `admin`/`andrew`, Portainer `admin`;
   try the noVNC console via `https://pve.gothamtechnologies.com`.
-- **Node patching drill — window OPENED Nov 27, closes ~Dec 27** (60–90 days from the Sep 28 freeze); step 0 is `sudo apt update`.
+- 🚨 **Node patching drill `.201`–`.205` is OVERDUE** (window Nov 27 – ~Dec 27, 60–90 days from the Sep 28 freeze); step 0 is `sudo apt update`.
 - **Phase 21 (Matomo on `.184`) — LIVE; three checks left** (`phase21` → status): Capricorn shows >1 action after switching
   modules; a visit survives an ad blocker; from a phone on cellular `https://<WAN IP>:8443` TIMES OUT. Home IP is excluded —
   test from cellular, never from the LAN. Now **6.0.0** (Nov 27); upgrades ONLY via `/opt/matomo/upgrade.sh`. Later: delete
@@ -53,15 +51,32 @@ terminal file. Run every step on **control-1** (`ssh agamache@192.168.1.201`) �
 - Swarm chapter-8 conversion is DEFERRED — ask which Swarm features the new job actually uses.
 - Phase 20 open items for Andrew: log in, E7, delete the expired root PAT, D6 (`phase20` → 🔲 Open items).
 - Sep 28 `move-20x.log` files in `education/k8s-cka-prep/scratch/` — agreed: delete, **ask first**.
-- `script-server.service` (Nov 22) is **not proven across a reboot** — `journalctl -b -u script-server` after the next one
-  (re-checked Nov 27: the boot predates the unit; `uptime -s` lies after a clock jump — read the boot journal);
-  also test `http://192.168.1.195/files/` from a second machine.
+- `script-server.service`: ✅ proven across a reboot Dec 31 (boot journal). 🔲 Test `http://192.168.1.195/files/` from a second machine.
 
 🔐 **Standing:** a real password sat on public GitHub until Nov 4 (redacted, **not rotated** — Andrew's call); `push_github.sh`
 step 5 now blocks known secret values. 🔓 The Aug 18 Swarm GitHub hold is lifted (L19–L22 are public by decision).
 
 📌 **Where the rest is:** `phases/INDEX.md` (area → file). Cluster build record, Stage 1–2 results, the four corrections that
 mislead, `c01`/`c02`/`c03` rules and the etcd/backup finding are all in `phase18`.
+
+## 📘 SESSION Dec 31, 2026 — `refresh` looked stuck; Traefik root cause fixed
+
+🙋 *"I just tried running the refresh script on PVE and it seems stuck/paused on some VMs that want a new kernel."* First session since
+Dec 13. **Not a Phase 18 session.** Detail for all of it: `reference/patching.md` (top block).
+
+### ✅ Done
+1. **Not stuck:** GitLab was still upgrading (19.6.2 → 19.7.0); the kernel text was old log output under DONE hosts.
+2. 🚨 **PROD sites were down 11:10 → 11:20:** Traefik on `.184` did not restart, same as Dec 8. Root cause: nightly logrotate used
+   `docker kill --signal=USR1` → Docker flags it manually stopped → `unless-stopped` skips it. Now `docker exec traefik kill -USR1 1`.
+3. **`refresh.sh`:** starts containers that did not come back + `--with-new-pkgs` (new kernels). Deployed, md5 `1d7c446a…`.
+4. **Auto-updates masked on `.188`–`.190`** (enabled since they were built); step added to `SERVICE_CONNECTOR` §10.
+5. **Second full refresh 11:31–11:36, watched:** 10/10 DONE, new kernels running, Traefik back by itself, no alerts, lab audit GAPS none.
+6. Carried from Dec 13, now committed: portal cards "Keycloak SSO" + "My Keycloak" (`/realms/lab/account`; `andrew` lives in realm
+   `lab`, NOT in the admin console's `master`).
+
+### 🔲 Offered, not answered
+- `refresh.sh` step to remove old kernels (keep running + previous). · Backup emails on failure only (both nightly jobs mail every run).
+- Grafana memory panel showing "available" (`.188` at 95 % in PVE is page cache; no RAM bump needed).
 
 ## 📦 DEMOTION LOG — Aug 24 + Sep 16, 2026 (ONE block, on purpose — append a ROW, never a block)
 

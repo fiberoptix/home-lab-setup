@@ -237,6 +237,10 @@ phases/phaseX_*.md (the working record - where the volume belongs):
        Nov 27, 2026 (pass 17b, same session): 3 blocks = AT SPEC; NO demotion - the only handoff is THIS session's, so it was
          extended in place (the "demote the previous handoff" rule fires when a NEW session starts, not on a second pass).
 
+       Dec 31, 2026 (pass 19): 3 blocks = AT SPEC before and after; the Dec 11 handoff (35 lines) -> phase23, the Dec 31 one took its place.
+         ⭐ The audit found a scheduled measurement that never ran and a drill window that had lapsed: a carried item with a DATE must be
+         checked against today's date at every pass, and "masked everywhere" was false for every VM built after it was written.
+
          ⭐ Pass 9 salvaged a LIVE SECURITY CAVEAT that existed in one place only: the master
          password leaked to public GitHub in June 2026 was purged from history and NEVER ROTATED.
          MEMORY.md said "history was purged", which reads as remediated. A purge is not a rotation.

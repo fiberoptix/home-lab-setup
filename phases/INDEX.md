@@ -27,7 +27,7 @@ A pointer states the COST of skipping it; findings live in the phase file, not h
 | ⛔ **OpenClaw (`.185` before Aug 19)** | `phases/phase11_openclaw.md` | VM destroyed; nothing actionable; any `.185` in it means OpenClaw |
 | **VM create / clone / template 9000 / cloud-init / `nofail`** | `reference/vm_build.md` | New-VM recipe; `.184` mounts no NAS; `nofail` cost |
 | **VM settings, AUTOSTART, PATCHING policy, RAM** | `reference/vm_standard.md` | `cache=none`/`aio=native`; `onboot` list; masked timers lie in config; "Current VMs Feb 20" table is stale |
-| **`refresh.sh` / patching hosts** | `reference/patching.md` | Never refresh `.186/.19x/.20x`; GitLab safe-reboot checklist; bash assoc-array hash order; ends with a SERVICE CHECK (exit 2 = a container did not come back) |
+| **`refresh.sh` / patching hosts** | `reference/patching.md` | Never refresh `.186/.19x/.20x`; GitLab safe-reboot checklist; bash assoc-array hash order; SERVICE CHECK starts missing containers (exit 2 = still down); "new kernel" text under DONE is old |
 | **SSH keys, remote access (laptop/tailnet), credentials layout** | `reference/access_and_remote.md` | `agamache` not `andrew`; `authorized_keys2`; two remote routes; three gaps |
 | **IP allocation, ARP sweep, K8s node addressing** | `reference/hosts_and_addressing.md` | Ping lies; household `.200/.215/.217/.220/.231`; `.207–.220` sweep first |
 | **Git remotes, push scripts, secret hygiene** | `reference/git_and_secrets.md` | Scripts only; GitLab mirror disjoint by design; `push_github.sh` false "uncommitted" warning; purge ≠ rotation |
