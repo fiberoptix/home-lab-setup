@@ -125,6 +125,8 @@ hurts most (GitLab, the runner) were in the `enabled` group.
   Oct 27 — OS only, reboot-to-Rancher measured at 63 s). ⚠️ **`.186` and `.191`–`.193` are
   masked AND not in `refresh.sh`, so they get NO automatic patching at all** — deliberate (frozen
   known state), but it means patching them is a manual act nothing will remind you about.
+- 🆕 **Dec 31, 2026 — `.188`, `.189`, `.190` were built with auto-updates still ENABLED** (and had been patching themselves daily);
+  masked now, verified ×3 on each. The step is in `SERVICE_CONNECTOR` §10. `refresh.sh` targets all of `.180`–`.185`, `.187`–`.190`.
 - **PVE host `.150` needs nothing:** `unattended-upgrades` is **not installed**, so its apt-daily
   timers refresh package lists but cannot install anything. Host upgrades stay the deliberate pinned
   process from phases 1a/1b. ✅ **Re-verified Sep 28, 2026:** no root crontab, no cron/systemd unit

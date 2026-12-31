@@ -65,7 +65,10 @@ node_exporter on `.182` 16:22:41 → warning **firing** at 16:28 in Prometheus A
 **Measured 17:01 (t+57 min):** **69.3k active series, 1,961 samples/s**, Prometheus RSS 0.3 GB · OpenSearch 4.4k docs / 1.9 MB ·
 VM 8.9 of 15.6 GiB available, root 6 %. Projection: ~0.25–0.55 GB/day metrics (**8–16 GB / 30 d**, cap 40 GB), logs ~1–2 GB / 30 d.
 Agent cost on a 2-vCPU Swarm node: node_exporter 23 MB, cAdvisor 83 MB, Fluent Bit 7.5 MB, each < 0.3 % CPU.
-🔲 **+24 h re-measure is scheduled** (`p22-measure-24h.timer` → `/opt/monitoring/measurements.log`, Dec 12 17:01) — D5-style.
+⚠️ The +24 h re-measure (transient `systemd-run` timer) left no output file and no run in the journal; why was not traced.
+✅ **Measured Dec 31 instead (t+20 days, better than +24 h):** **95.2k active series, 2,062 samples/s**, Prometheus RSS 0.42 GB, blocks
+4.7 GB = **~0.24 GB/day** (~7 GB / 30 d; the low end of the projection). OpenSearch 1.8 GB in all, ~105 MB on a normal day (~9.5 GB / 90 d).
+Host: root 11 % (129 G free), 9.1 of 15.6 GiB RAM available (just after a reboot).
 
 **Changes outside `.188` (each reversible, each verified):**
 - `.150`: user/token `pveexporter@pve`; node_exporter + smartctl_exporter + `zpool-textfile.timer`; **new `host.fw`** (`.188` → 9100/9633).
@@ -196,7 +199,7 @@ Freed blocks return to the thin pools through `discard=on` + the weekly fstrim.
 
 | # | Finding (measured Dec 11) | Would this phase have caught it? |
 |---|---|---|
-| **F1** | 🚨 **Traefik on `.184` was DOWN for ~67 h** (Dec 8 20:49 EST → Dec 11 15:40). `refresh.sh` ran `apt upgrade` (docker packages) at 20:47 and rebooted at 20:50; every other container came back, `traefik` stayed `Exited (0)` despite `restart=unless-stopped`. All public sites had no ingress. ✅ **Restarted by Andrew's call at 15:40**, then verified from the LAN: `cap` and `dionysus` return 200 with valid certs, Matomo `:8443` returns 200. 🔲 Root cause of the non-restart is **unknown**. 🔲 Not re-tested from off-LAN | **Yes.** A blackbox HTTPS probe fails within 2 min. ⭐ Also: `refresh.sh` reports DONE when uptime resets, so **"rebooted" was treated as "healthy"** |
+| **F1** | 🚨 **Traefik on `.184` was DOWN for ~67 h** (Dec 8 20:49 EST → Dec 11 15:40). `refresh.sh` ran `apt upgrade` (docker packages) at 20:47 and rebooted at 20:50; every other container came back, `traefik` stayed `Exited (0)` despite `restart=unless-stopped`. All public sites had no ingress. ✅ **Restarted by Andrew's call at 15:40**, then verified from the LAN: `cap` and `dionysus` return 200 with valid certs, Matomo `:8443` returns 200. ✅ Root cause **found and fixed Dec 31, 2026**: nightly logrotate used `docker kill --signal=USR1`, which marks the container manually stopped (`reference/patching.md`). 🔲 Not re-tested from off-LAN | **Yes.** A blackbox HTTPS probe fails within 2 min. ⭐ Also: `refresh.sh` reports DONE when uptime resets, so **"rebooted" was treated as "healthy"** |
 | **F2** | `.183` SonarQube root disk **91 % (2.8 G free of 30 G)** | Yes, the disk warning fires on day 1. It's a ready-made positive control |
 | **F3** | NAS backup target (`nas-*` CIFS storages) is **70.2 % full**, and nothing watches it (the hourly ZFS alert covers the pools only) | Yes, through pve-exporter storage metrics. No NAS change needed |
 | F4 | CPU package **74 °C** at load ~3 (high 91 °C, crit 101 °C) | Trend and alert through node_exporter hwmon |

@@ -36,7 +36,7 @@ terminal file. Run every step on **control-1** (`ssh agamache@192.168.1.201`) �
 - **Retention BUILT Dec 11** (`MEMORY.md` §3 RETENTION): ~**62 GB** reclaimed (52.7 first prune + 5.0 `.183` by hand + 4.4 GitLab's old bundled Prometheus). Docker `log-opts` take effect at
   the next `refresh` reboot (`.195`: at its next dockerd restart). First registry GC Sun Jan 3 05:00 — check it ran.
 - **Phase 22 monitoring BUILT Dec 11 (`.188`)** — portal `http://monitor.gothamtechnologies.com`. Alerts LIVE since Phase 23. Open:
-  F1 Traefik non-restart root cause + pin `traefik:latest` (= 3.6.7); rotate the runner `glrt-` token printed Dec 11 (optional);
+  pin `traefik:latest` (F1 root cause fixed Dec 31) (= 3.6.7); rotate the runner `glrt-` token printed Dec 11 (optional);
   +24 h measurement lands Dec 12 17:01 (`/opt/monitoring/measurements.log`) → copy into `phase22` (D5-style).
 - **Phase 23 BUILT Dec 11** (`phase23`; new service → **`SERVICE_CONNECTOR`** + `tools/lab_audit.py`, GAPS none at 23:30):
   alerting ON (Telegram + email + healthchecks.io), lab edge **vm-edge-1 `.190`** (CoreDNS + Traefik sites, `edge/sites.txt` →

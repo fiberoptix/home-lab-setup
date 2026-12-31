@@ -26,6 +26,13 @@
 # running again; any still missing are named, and the script exits 2. Also: `apt-get clean` after the
 # upgrade (the masked apt timers no longer autoclean - up to 10 GB of .debs per VM had accumulated).
 #
+# Dec 31, 2026 - two changes after Traefik on .184 stayed down AGAIN (cause found and fixed the same day:
+# its log rotation used `docker kill --signal`, which marks a container "manually stopped"):
+#   - The service check now STARTS a container that is still missing after SVC_START_AFTER seconds
+#     (`docker start`, once: same image, same config) and says so. Still missing after that = exit 2.
+#   - `--with-new-pkgs`: plain `apt-get upgrade` holds back anything that needs a NEW package, which
+#     includes every new kernel. It still never removes packages.
+#
 # ---------------------------------------------------------------------------
 # PATCHING POLICY (Andrew, Aug 20, 2026): THIS SCRIPT IS THE ONLY WAY LAB VMs
 # GET UPGRADED. `unattended-upgrades` and the apt-daily timers are MASKED on
@@ -129,13 +136,14 @@ sudo -n apt-get update -y -qq
 sudo -n apt-get -y -qq \
     -o Dpkg::Options::=--force-confdef \
     -o Dpkg::Options::=--force-confold \
-    upgrade
+    --with-new-pkgs upgrade
 sudo -n apt-get clean
 sudo -n init 6'
 
 # Containers running on a VM, one name per line, sorted ("" on a host without docker, e.g. .187).
 CTR_CMD='command -v docker >/dev/null 2>&1 && sudo -n docker ps --format "{{.Names}}" | sort || true'
 SVC_WAIT_SECS=300
+SVC_START_AFTER=60           # still missing after this long -> `docker start` it, once per VM
 
 # Non-destructive self-test hook. Set REFRESH_SELFTEST=1 to exercise the
 # parallel-launch, live-status, and tmux detach/reattach machinery WITHOUT
@@ -345,15 +353,26 @@ for VM in "${VMS[@]}"; do
     fi
     want="${PRE_CTRS[$VM]}"
     if [ -z "$want" ]; then printf "    %-15s  ok (no containers before)\n" "$VM"; continue; fi
-    deadline=$(( $(date +%s) + SVC_WAIT_SECS ))
+    svc_t0=$(date +%s)
+    deadline=$(( svc_t0 + SVC_WAIT_SECS ))
+    started=""
     while :; do
         now=$(ssh "${PROBE_OPTS[@]}" "${SSH_USER}@${VM}" "$CTR_CMD" 2>/dev/null || echo "")
         missing=$(comm -23 <(printf '%s\n' "$want" | grep .) <(printf '%s\n' "$now" | grep .) | tr '\n' ' ')
         [ -z "$missing" ] && break
         [ "$(date +%s)" -ge "$deadline" ] && break
+        # $now empty = the VM or docker is not answering yet, so do not try to start anything.
+        if [ -z "$started" ] && [ -n "$now" ] && [ $(( $(date +%s) - svc_t0 )) -ge "$SVC_START_AFTER" ]; then
+            started="$missing"
+            printf "    %-15s  ⚠️  did not come back by itself, starting: %s\n" "$VM" "$missing"
+            echo "=== SERVICE CHECK $(stamp): docker start $missing ===" >> "${LOGS[$VM]}"
+            ssh "${PROBE_OPTS[@]}" "${SSH_USER}@${VM}" "sudo -n docker start $missing" </dev/null >> "${LOGS[$VM]}" 2>&1 || true
+        fi
         sleep 15
     done
-    if [ -z "$missing" ]; then
+    if [ -z "$missing" ] && [ -n "$started" ]; then
+        printf "    %-15s  ok (%s containers back) - ⚠️  THIS SCRIPT HAD TO START: %s\n" "$VM" "$(printf '%s\n' "$want" | grep -c .)" "$started"
+    elif [ -z "$missing" ]; then
         printf "    %-15s  ok (%s containers back)\n" "$VM" "$(printf '%s\n' "$want" | grep -c .)"
     else
         printf "    %-15s  🚨 NOT RUNNING after reboot: %s\n" "$VM" "$missing"

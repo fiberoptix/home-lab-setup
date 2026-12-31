@@ -2,6 +2,23 @@
 
 Topic reference (not tied to one phase). Loaded ON TOUCH via `phases/INDEX.md`. Blocks below are copied VERBATIM from `MEMORY.md` as of tag `pre-memory-diet` (Nov 24, 2026).
 
+> 🆕 **Dec 31, 2026 — two changes; repo and deployed copies md5-matched (`1d7c446a…`), old copy `/root/refresh.sh.pre-2026-12-31`:**
+> 1. **The service check STARTS what did not come back.** Traefik on `.184` stayed down again (11:10 → 11:20, started by hand). ✅ **CAUSE FOUND
+>    AND FIXED Dec 31:** `/etc/logrotate.d/traefik` ran `docker kill --signal=USR1 traefik` nightly. ANY `docker kill` sets Docker's
+>    `HasBeenManuallyStopped`, so `unless-stopped` skips the container at the next dockerd start, and after a crash too. Reproduced with
+>    throwaway containers on `.180` (`docker kill` → flag True, stays down after a crash; host `kill` → False, restarts). Now
+>    `docker exec traefik kill -USR1 1`: log reopened, flag stays False. Old file: `/root/logrotate-traefik.pre-2026-12-31` on `.184`.
+>    The script: 60 s missing → one `docker start`, reported as `THIS SCRIPT HAD TO START: …`; still missing at 5 min → exit 2. ✅ Proven: SELFTEST copy on `.182`/`.190` with `cadvisor` stopped → started and named.
+> 2. **`apt-get --with-new-pkgs upgrade`.** Plain `upgrade` holds back every new kernel (needs a NEW package): 8 of 10 VMs were behind
+>    after a "successful" run. ✅ **Proven by a second full run the same day, 11:31–11:36** (< 5 min, no GitLab upgrade): 10/10 DONE; `.180`–`.184` on
+>    `7.0.0-56`, `.185`/`.187`–`.190` on `6.8.0-163`, 0 upgradable; Traefik came back BY ITSELF (nothing had to be started); public sites
+>    down < 1 min; `tools/lab_audit.py` GAPS none.
+>    ⚠️ Old kernels now accumulate (nothing runs `autoremove`): watch `.183` (9.2 → 8.7 G free after ONE kernel) and the ~0.9 G `/boot` on `.185`, `.187`–`.190`. 🔲 Offered: a cleanup step
+>    that keeps the running + previous kernel.
+>
+> **Reading the screen:** the last log lines stay under a DONE host. "consider rebooting / new kernel" there was printed BEFORE the
+> script's own reboot; it is not a prompt. GitLab is the slow one (~14 min on Dec 31, 19.6.2 → 19.7.0).
+>
 > 🆕 **Dec 11, 2026 (phase22 F1 + retention) — two changes; repo and deployed copies md5-matched (`41136a76…`), old copy at
 > `/root/refresh.sh.bak-20261211-p22` on `.150`:**
 > 1. **`apt-get clean` after the upgrade.** The masked apt timers also stopped apt's autoclean, so every patch run's `.deb`s stayed:

@@ -127,7 +127,10 @@ text that hid the damage, and a stale editor buffer **wiped 3 uncommitted AI edi
 - **A fact in N places is N−1 lies after one edit** — `rg` for it before calling anything unresolved or stale.
 - **A check that runs BEFORE the thing that breaks it proves nothing** (the keyring false green).
 - **Rebooted is not healthy.** `refresh.sh` reported DONE on uptime while Traefik on `.184` stayed down 67 h (Dec 8–11, phase22 F1):
-  after any patch/reboot, check the SERVICE (a probe), not the host.
+  after any patch/reboot, check the SERVICE (a probe), not the host. Happened again Dec 31; `refresh.sh` now starts
+  missing containers itself and installs new kernels (`reference/patching.md`).
+- **Never signal a container with `docker kill --signal`**: it marks it "manually stopped", so `unless-stopped` will not restart it (the
+  F1 cause). Use `docker exec <name> kill -USR1 1`.
 - **A Docker bind mount pins the source INODE**: if the source is deleted or replaced (`rsync --delete`, rename-on-write editors/rsync),
   the container keeps the dead one. Create mount sources in the repo before first `up`, mount directories, restart after (phase22 F11).
 - **If a spec states a number, MEASURE THAT NUMBER**; a trigger that is an opinion is an optional step.

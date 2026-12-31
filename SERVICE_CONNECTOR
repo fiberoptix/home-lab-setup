@@ -101,6 +101,9 @@ Check current date/time including TimeZone using terminal. Say which INDEX row's
  10. PATCHING
      new VM → VMS=() in proxmox/build-scripts/refresh.sh, then copy to /usr/local/bin/refresh.sh on .150 and md5-match;
      or record "patched by hand" (KNOWN not_refreshed in tools/lab_audit.py) with the reason.
+     new VM → also MASK auto-updates (missed on .188-.190 until Dec 31, 2026; Ubuntu ships them ENABLED):
+       sudo systemctl disable --now unattended-upgrades.service apt-daily.timer apt-daily-upgrade.timer
+       sudo systemctl mask unattended-upgrades.service apt-daily.timer apt-daily-upgrade.timer   → is-enabled = masked x3
      Containers are NOT updated by refresh.sh: pin the image tag and write down the update command (bump tag → deploy).
 
  11. BACKUPS

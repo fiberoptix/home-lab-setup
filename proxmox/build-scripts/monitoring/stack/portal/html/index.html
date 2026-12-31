@@ -87,8 +87,10 @@
     { name:"Proxmox VE", desc:"HP Z6 host", icon:"proxmox.png", url:"https://pve.gothamtechnologies.com/", q:'probe_success{instance="pve-webui"}' },
     { name:"GitLab", desc:".181", icon:"gitlab.png", url:"http://gitlab.gothamtechnologies.com/", q:'probe_success{instance="gitlab-web"}' },
     { name:"SonarQube", desc:".183", icon:"sonarqube.png", url:"https://sonar.gothamtechnologies.com/", q:'probe_success{instance="sonarqube-web"}' },
-    { name:"SSO Keycloak", desc:"Users · groups · passwords (.189)", icon:"keycloak.svg",
+    { name:"Keycloak SSO", desc:"Users · groups · passwords (.189)", icon:"keycloak.svg",
       url:"https://sso.gothamtechnologies.com/admin/master/console/#/lab", q:'probe_success{instance="sso-keycloak"}' },
+    { name:"My Keycloak", desc:"Your password, two-factor code, sessions (log in as andrew)", icon:"keycloak.svg",
+      url:"https://sso.gothamtechnologies.com/realms/lab/account", q:'probe_success{instance="sso-keycloak"}' },
     { name:"Matomo", desc:"Visitor analytics (.184)", icon:"matomo.png", url:"https://192.168.1.184:8443/", q:'probe_success{instance="matomo-ui-lan"}' },
   ];
   function render(list, el) {

@@ -30,7 +30,7 @@ Only the infra facts live here — app code, compose content and data belong to 
   - `/opt/traefik/traefik.yml`: `log.level` DEBUG → INFO; `accessLog` JSON to `/var/log/traefik/access.log`; request headers
     dropped by default, only `User-Agent`, `Referer`, `X-Forwarded-For` kept (no cookies / Authorization in the log).
   - `/opt/traefik/docker-compose.yml`: bind `/var/log/traefik`; container log rotation `max-size 10m`, `max-file 3`.
-  - `/etc/logrotate.d/traefik`: daily, `rotate 400`, compress, `dateext`; postrotate sends `USR1` (Traefik reopens the file).
+  - `/etc/logrotate.d/traefik`: daily, `rotate 400`, compress, `dateext`; postrotate sends `USR1` (Traefik reopens the file) via `docker exec traefik kill -USR1 1` (since Dec 31, 2026; never `docker kill`, see `reference/patching.md`).
   - Recreated with `docker compose up -d --pull never` (same image `ebe7d3fc…`, v3.6.7): back in **2.2 s**; cap/www/dionysus
     200 before and after; networks unchanged.
   - ✅ **`ClientHost` is the real source IP** (Docker DNAT keeps it): a request from `.195` via the public name logged as the home
